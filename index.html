@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#000000" />
   <title>Equipe Técnica — eFootball</title>
 
-  <!-- Tesseract.js para OCR local no navegador/WebView (sem upload de imagem) -->
+  <!-- Tesseract.js para OCR local (sem upload de imagem) -->
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 
   <style>
@@ -17,6 +17,7 @@
       --bg-main: #000000;
       --bg-card: #060c0b;
       --bg-card-hover: #0a1715;
+      --bg-input: #030807;
       --accent: #00e5c3;          /* Verde-azulado principal */
       --accent-dim: #00a896;      /* Verde-azulado secundário */
       --accent-soft: rgba(0, 229, 195, 0.12);
@@ -48,7 +49,7 @@
       min-height: 100%;
       max-width: 520px;
       margin: 0 auto;
-      padding: 20px 16px calc(var(--nav-height) + var(--safe-bottom) + 24px);
+      padding: 18px 14px calc(var(--nav-height) + var(--safe-bottom) + 24px);
       display: flex;
       flex-direction: column;
     }
@@ -56,7 +57,7 @@
     .screen {
       display: none;
       flex-direction: column;
-      gap: 20px;
+      gap: 18px;
       animation: fadeIn 0.18s ease-out;
     }
 
@@ -71,11 +72,11 @@
 
     .page-header {
       text-align: center;
-      padding: 8px 0 4px;
+      padding: 6px 0 2px;
     }
 
     .page-header h1 {
-      font-size: 1.45rem;
+      font-size: 1.42rem;
       font-weight: 600;
       letter-spacing: 0.04em;
       color: var(--accent);
@@ -83,8 +84,8 @@
 
     .connection-pill {
       display: inline-block;
-      margin-top: 6px;
-      font-size: 0.72rem;
+      margin-top: 5px;
+      font-size: 0.7rem;
       letter-spacing: 0.05em;
       text-transform: uppercase;
       color: var(--accent-dim);
@@ -97,8 +98,8 @@
     .extraction-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 14px;
-      margin-top: 4px;
+      gap: 12px;
+      margin-top: 2px;
     }
 
     .ocr-card {
@@ -106,8 +107,8 @@
       background-color: var(--bg-card);
       border: 1.5px solid var(--border-color);
       border-radius: 12px;
-      aspect-ratio: 1 / 1;
-      padding: 14px 12px;
+      min-height: 182px;
+      padding: 12px 10px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -119,7 +120,7 @@
     }
 
     .ocr-card:active {
-      transform: scale(0.97);
+      transform: scale(0.98);
     }
 
     .ocr-card:hover {
@@ -138,35 +139,86 @@
       border-color: var(--accent);
     }
 
+    .ocr-card-header {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
     .ocr-card-title {
       width: 100%;
-      font-size: 0.88rem;
+      font-size: 0.86rem;
       font-weight: 700;
       letter-spacing: 0.06em;
       text-transform: uppercase;
-      padding-bottom: 8px;
+      padding-bottom: 6px;
       border-bottom: 1px solid rgba(0, 229, 195, 0.35);
       color: var(--accent);
     }
 
+    /* Dropdowns internos de MEU TIME e ADVERSÁRIO */
+    .team-select-wrap {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .team-select,
+    .team-custom-input {
+      width: 100%;
+      background-color: var(--bg-input);
+      color: var(--accent);
+      border: 1px solid rgba(0, 229, 195, 0.45);
+      border-radius: 7px;
+      padding: 6px 8px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      outline: none;
+      text-align: center;
+      cursor: pointer;
+    }
+
+    .team-select:focus,
+    .team-custom-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(0, 229, 195, 0.16);
+    }
+
+    .team-select option {
+      background-color: #050d0c;
+      color: var(--accent);
+    }
+
+    .team-custom-input {
+      cursor: text;
+      display: none;
+    }
+
+    .team-custom-input.visible {
+      display: block;
+    }
+
     .ocr-card-body {
       flex: 1;
+      width: 100%;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 6px;
-      padding: 8px 0;
+      gap: 5px;
+      padding: 8px 0 2px;
     }
 
     .ocr-icon {
-      font-size: 1.6rem;
+      font-size: 1.45rem;
       line-height: 1;
       opacity: 0.85;
     }
 
     .ocr-status {
-      font-size: 0.74rem;
+      font-size: 0.72rem;
       color: var(--accent-dim);
       line-height: 1.3;
     }
@@ -174,6 +226,22 @@
     .ocr-card.done .ocr-status {
       color: var(--accent);
       font-weight: 600;
+    }
+
+    /* Resumo estruturado extraído dentro do card tático */
+    .tactical-mini-result {
+      width: 100%;
+      margin-top: 4px;
+      padding-top: 5px;
+      border-top: 1px dashed rgba(0, 229, 195, 0.3);
+      font-size: 0.7rem;
+      line-height: 1.35;
+      color: #b4fff2;
+      display: none;
+    }
+
+    .tactical-mini-result.visible {
+      display: block;
     }
 
     .ocr-file-input {
@@ -186,7 +254,7 @@
     .actions-bar {
       display: flex;
       gap: 10px;
-      margin-top: 6px;
+      margin-top: 2px;
     }
 
     .btn {
@@ -241,7 +309,7 @@
 
     .ocr-preview-content {
       margin-top: 10px;
-      max-height: 180px;
+      max-height: 190px;
       overflow-y: auto;
       white-space: pre-wrap;
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -284,7 +352,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 0.84rem;
+      font-size: 0.86rem;
       font-weight: 700;
       color: var(--accent);
     }
@@ -292,6 +360,7 @@
     .match-item-meta {
       font-size: 0.74rem;
       color: var(--accent-dim);
+      line-height: 1.4;
     }
 
     /* =========================================================================
@@ -396,29 +465,59 @@
       </header>
 
       <div class="extraction-grid">
-        <!-- Bloco 1: MEU TIME -->
+        <!-- Bloco 1: MEU TIME (Dropdown persistente no localStorage) -->
         <div class="ocr-card" data-slot="meuTime" role="button" tabindex="0">
-          <div class="ocr-card-title">MEU TIME</div>
+          <div class="ocr-card-header">
+            <div class="ocr-card-title">MEU TIME</div>
+            <div class="team-select-wrap" data-no-upload="true">
+              <select id="select-meuTime" class="team-select" aria-label="Selecionar meu time"></select>
+              <input
+                type="text"
+                id="custom-meuTime"
+                class="team-custom-input"
+                placeholder="Digite seu time..."
+                autocomplete="off"
+              />
+            </div>
+          </div>
+
           <div class="ocr-card-body">
             <div class="ocr-icon">+</div>
             <div class="ocr-status" id="status-meuTime">Subir print</div>
+            <div class="tactical-mini-result" id="tactical-meuTime"></div>
           </div>
           <input type="file" accept="image/*" class="ocr-file-input" id="input-meuTime" />
         </div>
 
-        <!-- Bloco 2: ADVERSÁRIO -->
+        <!-- Bloco 2: ADVERSÁRIO (Dropdown inicia sempre vazio) -->
         <div class="ocr-card" data-slot="adversario" role="button" tabindex="0">
-          <div class="ocr-card-title">ADVERSÁRIO</div>
+          <div class="ocr-card-header">
+            <div class="ocr-card-title">ADVERSÁRIO</div>
+            <div class="team-select-wrap" data-no-upload="true">
+              <select id="select-adversario" class="team-select" aria-label="Selecionar adversário"></select>
+              <input
+                type="text"
+                id="custom-adversario"
+                class="team-custom-input"
+                placeholder="Nome do adversário..."
+                autocomplete="off"
+              />
+            </div>
+          </div>
+
           <div class="ocr-card-body">
             <div class="ocr-icon">+</div>
             <div class="ocr-status" id="status-adversario">Subir print</div>
+            <div class="tactical-mini-result" id="tactical-adversario"></div>
           </div>
           <input type="file" accept="image/*" class="ocr-file-input" id="input-adversario" />
         </div>
 
         <!-- Bloco 3: 1º TEMPO -->
         <div class="ocr-card" data-slot="primeiroTempo" role="button" tabindex="0">
-          <div class="ocr-card-title">1º TEMPO</div>
+          <div class="ocr-card-header">
+            <div class="ocr-card-title">1º TEMPO</div>
+          </div>
           <div class="ocr-card-body">
             <div class="ocr-icon">+</div>
             <div class="ocr-status" id="status-primeiroTempo">Subir print</div>
@@ -428,7 +527,9 @@
 
         <!-- Bloco 4: FIM DA PARTIDA -->
         <div class="ocr-card" data-slot="fimPartida" role="button" tabindex="0">
-          <div class="ocr-card-title">FIM DA PARTIDA</div>
+          <div class="ocr-card-header">
+            <div class="ocr-card-title">FIM DA PARTIDA</div>
+          </div>
           <div class="ocr-card-body">
             <div class="ocr-icon">+</div>
             <div class="ocr-status" id="status-fimPartida">Subir print</div>
@@ -442,9 +543,9 @@
         <button id="btn-salvar" class="btn btn-primary" type="button" disabled>Salvar Dados</button>
       </div>
 
-      <!-- Caixa discreta para conferir o texto bruto lido pelo OCR antes de criarmos os parsers -->
+      <!-- Caixa discreta para conferir o que foi extraído pelo OCR -->
       <details id="ocr-preview-box" class="ocr-preview-box">
-        <summary>Ver texto extraído pelo OCR (diagnóstico)</summary>
+        <summary>Ver dados extraídos pelo OCR (diagnóstico)</summary>
         <div id="ocr-preview-content" class="ocr-preview-content"></div>
       </details>
     </section>
@@ -481,7 +582,7 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <!-- =========================================================================
-       [08] SCRIPT PRINCIPAL: FIREBASE 13.4.0 + OCR LOCAL + NAVEGAÇÃO
+       [08] SCRIPT PRINCIPAL: FIREBASE 13.4.0 + RECORTE TÁTICO OCR + PERSISTÊNCIA
        ========================================================================= -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
@@ -520,14 +621,65 @@
       fimPartida: "FIM DA PARTIDA"
     };
 
+    /* Lista de clubes para os dropdowns */
+    const CLUBES_LISTA = [
+      "Cruzeiro",
+      "Atlético-MG",
+      "Athletico-PR",
+      "Bahia",
+      "Botafogo",
+      "Bragantino",
+      "Ceará",
+      "Corinthians",
+      "Criciúma",
+      "Cuiabá",
+      "Flamengo",
+      "Fluminense",
+      "Fortaleza",
+      "Grêmio",
+      "Internacional",
+      "Juventude",
+      "Mirassol",
+      "Palmeiras",
+      "Santos",
+      "São Paulo",
+      "Sport",
+      "Vasco",
+      "Vitória"
+    ];
+
+    const STORAGE_KEY_MEU_TIME = "efootball_meu_time_fixo_v1";
+
+    /* Proporções calibradas a partir do extrator.py (referência 2400x1080) */
+    const TACTICAL_ROIS = {
+      formacao: {
+        x: 560 / 2400,
+        y: 4 / 1080,
+        w: 310 / 2400,
+        h: 82 / 1080
+      },
+      estilo: {
+        x: 1380 / 2400,
+        y: 8 / 1080,
+        w: 450 / 2400,
+        h: 82 / 1080
+      },
+      forcaColetiva: {
+        x: 1930 / 2400,
+        y: 230 / 1080,
+        w: 340 / 2400,
+        h: 115 / 1080
+      }
+    };
+
     /* -----------------------------------------------------------------------
-       [8.2] ESTADO EM MEMÓRIA (APENAS TEXTO EXTRAÍDO — ZERO IMAGENS SALVAS)
+       [8.2] ESTADO EM MEMÓRIA (APENAS DADOS TEXTUAIS — ZERO IMAGENS SALVAS)
        ----------------------------------------------------------------------- */
     const extractionState = {
-      meuTime: null,
-      adversario: null,
-      primeiroTempo: null,
-      fimPartida: null
+      meuTime: null,       // { formacao, estilo, forcaColetiva, raw }
+      adversario: null,    // { formacao, estilo, forcaColetiva, raw }
+      primeiroTempo: null, // string
+      fimPartida: null     // string
     };
 
     let db = null;
@@ -535,7 +687,123 @@
     let currentScreen = "inicio";
 
     /* -----------------------------------------------------------------------
-       [8.3] INICIALIZAÇÃO DO FIREBASE (FIRESTORE OFFLINE + ANALYTICS SEGURO)
+       [8.3] DROPDOWNS DOS TIMES (MEU TIME PERSISTENTE / ADVERSÁRIO VAZIO)
+       ----------------------------------------------------------------------- */
+    const selectMeuTime = document.getElementById("select-meuTime");
+    const customMeuTime = document.getElementById("custom-meuTime");
+    const selectAdversario = document.getElementById("select-adversario");
+    const customAdversario = document.getElementById("custom-adversario");
+
+    function populateTeamSelects() {
+      // MEU TIME: opções + opção "Outro (digitar)"
+      selectMeuTime.innerHTML = "";
+      CLUBES_LISTA.forEach((clube) => {
+        const opt = document.createElement("option");
+        opt.value = clube;
+        opt.textContent = clube;
+        selectMeuTime.appendChild(opt);
+      });
+      const optOutroMeu = document.createElement("option");
+      optOutroMeu.value = "__OUTRO__";
+      optOutroMeu.textContent = "Outro (digitar)...";
+      selectMeuTime.appendChild(optOutroMeu);
+
+      // Restaura o time fixo salvo anteriormente (padrão inicial: Cruzeiro)
+      const savedMeuTime = localStorage.getItem(STORAGE_KEY_MEU_TIME) || "Cruzeiro";
+      if (CLUBES_LISTA.includes(savedMeuTime)) {
+        selectMeuTime.value = savedMeuTime;
+        customMeuTime.classList.remove("visible");
+      } else {
+        selectMeuTime.value = "__OUTRO__";
+        customMeuTime.value = savedMeuTime;
+        customMeuTime.classList.add("visible");
+      }
+
+      // ADVERSÁRIO: sempre começa vazio
+      resetAdversarioSelect();
+    }
+
+    function resetAdversarioSelect() {
+      selectAdversario.innerHTML = "";
+      const placeholder = document.createElement("option");
+      placeholder.value = "";
+      placeholder.textContent = "Selecionar adversário...";
+      selectAdversario.appendChild(placeholder);
+
+      CLUBES_LISTA.forEach((clube) => {
+        const opt = document.createElement("option");
+        opt.value = clube;
+        opt.textContent = clube;
+        selectAdversario.appendChild(opt);
+      });
+
+      const optOutroAdv = document.createElement("option");
+      optOutroAdv.value = "__OUTRO__";
+      optOutroAdv.textContent = "Outro (digitar)...";
+      selectAdversario.appendChild(optOutroAdv);
+
+      selectAdversario.value = "";
+      customAdversario.value = "";
+      customAdversario.classList.remove("visible");
+    }
+
+    function getSelectedMeuTime() {
+      if (selectMeuTime.value === "__OUTRO__") {
+        return customMeuTime.value.trim() || "Cruzeiro";
+      }
+      return selectMeuTime.value;
+    }
+
+    function getSelectedAdversario() {
+      if (selectAdversario.value === "__OUTRO__") {
+        return customAdversario.value.trim();
+      }
+      return selectAdversario.value;
+    }
+
+    // Salva automaticamente qualquer alteração em MEU TIME no localStorage
+    selectMeuTime.addEventListener("change", () => {
+      if (selectMeuTime.value === "__OUTRO__") {
+        customMeuTime.classList.add("visible");
+        customMeuTime.focus();
+      } else {
+        customMeuTime.classList.remove("visible");
+        localStorage.setItem(STORAGE_KEY_MEU_TIME, selectMeuTime.value);
+        updatePreviewAndButton();
+      }
+    });
+
+    customMeuTime.addEventListener("input", () => {
+      const val = customMeuTime.value.trim();
+      if (val) {
+        localStorage.setItem(STORAGE_KEY_MEU_TIME, val);
+      }
+      updatePreviewAndButton();
+    });
+
+    // Controle do ADVERSÁRIO (não persiste entre sessões; sempre volta vazio)
+    selectAdversario.addEventListener("change", () => {
+      if (selectAdversario.value === "__OUTRO__") {
+        customAdversario.classList.add("visible");
+        customAdversario.focus();
+      } else {
+        customAdversario.classList.remove("visible");
+      }
+      updatePreviewAndButton();
+    });
+
+    customAdversario.addEventListener("input", () => {
+      updatePreviewAndButton();
+    });
+
+    // Impede que clicar nos dropdowns/inputs abra o seletor de print do card
+    document.querySelectorAll('[data-no-upload="true"]').forEach((wrap) => {
+      wrap.addEventListener("click", (e) => e.stopPropagation());
+      wrap.addEventListener("keydown", (e) => e.stopPropagation());
+    });
+
+    /* -----------------------------------------------------------------------
+       [8.4] INICIALIZAÇÃO DO FIREBASE (FIRESTORE OFFLINE + ANALYTICS SEGURO)
        ----------------------------------------------------------------------- */
     const dbStatusEl = document.getElementById("db-status");
 
@@ -543,7 +811,6 @@
       try {
         const app = initializeApp(firebaseConfig);
 
-        // Ativa Analytics apenas se o ambiente suportar (evita erro em WebView/offline)
         try {
           if (await isAnalyticsSupported()) {
             analytics = getAnalytics(app);
@@ -552,7 +819,6 @@
           console.warn("Analytics indisponível neste ambiente:", analyticsErr);
         }
 
-        // Tenta cache offline persistente; cai para Firestore padrão se bloqueado localmente
         try {
           db = initializeFirestore(app, {
             localCache: persistentLocalCache({
@@ -574,7 +840,7 @@
     }
 
     /* -----------------------------------------------------------------------
-       [8.4] UTILITÁRIOS DE UI E ID DETERMINÍSTICO
+       [8.5] UTILITÁRIOS DE UI, ID DETERMINÍSTICO E NORMALIZAÇÃO TÁTICA
        ----------------------------------------------------------------------- */
     function showToast(msg) {
       const toast = document.getElementById("toast");
@@ -598,28 +864,149 @@
       ].join("");
     }
 
+    function cleanFormacao(rawText) {
+      const cleaned = rawText.replace(/[^\d-]/g, "").replace(/^-+|-+$/g, "");
+      const match = cleaned.match(/\d-\d-\d(?:-\d)?/);
+      return match ? match[0] : (rawText.trim() || "Não detectado");
+    }
+
+    function cleanEstiloJogo(rawText) {
+      const txt = rawText.replace(/\s+/g, " ").trim();
+      const lower = txt.toLowerCase();
+      if (lower.includes("posse")) return "Posse de bola";
+      if (lower.includes("contra-ataque rápido") || lower.includes("contra ataque rapido") || lower.includes("rápido")) {
+        return "Contra-ataque rápido";
+      }
+      if (lower.includes("contra-ataque") || lower.includes("contra ataque")) {
+        return "Contra-ataque";
+      }
+      if (lower.includes("por fora")) return "Por fora";
+      if (lower.includes("passe longo")) return "Passe longo";
+      return txt || "Não detectado";
+    }
+
+    function cleanForcaColetiva(rawText) {
+      const digits = rawText.replace(/\D/g, "");
+      const match = digits.match(/\d{4}/);
+      return match ? Number(match[0]) : null;
+    }
+
     function updatePreviewAndButton() {
-      const filledSlots = Object.entries(extractionState).filter(([, text]) => Boolean(text));
+      const hasAnyData = Boolean(
+        extractionState.meuTime ||
+        extractionState.adversario ||
+        extractionState.primeiroTempo ||
+        extractionState.fimPartida
+      );
+
       const saveBtn = document.getElementById("btn-salvar");
       const previewBox = document.getElementById("ocr-preview-box");
       const previewContent = document.getElementById("ocr-preview-content");
 
-      saveBtn.disabled = filledSlots.length === 0;
+      saveBtn.disabled = !hasAnyData;
 
-      if (filledSlots.length > 0) {
-        previewBox.classList.add("visible");
-        previewContent.textContent = filledSlots
-          .map(([key, text]) => `=== ${SLOT_LABELS[key]} ===\n${text.trim()}`)
-          .join("\n\n");
-      } else {
+      if (!hasAnyData) {
         previewBox.classList.remove("visible");
         previewContent.textContent = "";
+        return;
       }
+
+      const lines = [];
+
+      if (extractionState.meuTime) {
+        const t = extractionState.meuTime;
+        lines.push(
+          `=== MEU TIME (${getSelectedMeuTime()}) ===\n` +
+          `Formação: ${t.formacao}\n` +
+          `Estilo: ${t.estilo}\n` +
+          `Força Coletiva: ${t.forcaColetiva ?? "Não detectado"}`
+        );
+      }
+
+      if (extractionState.adversario) {
+        const t = extractionState.adversario;
+        const advNome = getSelectedAdversario() || "(Adversário não selecionado)";
+        lines.push(
+          `=== ADVERSÁRIO (${advNome}) ===\n` +
+          `Formação: ${t.formacao}\n` +
+          `Estilo: ${t.estilo}\n` +
+          `Força Coletiva: ${t.forcaColetiva ?? "Não detectado"}`
+        );
+      }
+
+      if (extractionState.primeiroTempo) {
+        lines.push(`=== 1º TEMPO ===\n${extractionState.primeiroTempo}`);
+      }
+
+      if (extractionState.fimPartida) {
+        lines.push(`=== FIM DA PARTIDA ===\n${extractionState.fimPartida}`);
+      }
+
+      previewBox.classList.add("visible");
+      previewContent.textContent = lines.join("\n\n");
     }
 
     /* -----------------------------------------------------------------------
-       [8.5] PIPELINE DE OCR LOCAL (TESSERACT.JS) — DESCARTE IMEDIATO DA IMAGEM
+       [8.6] RECORTE POR COORDENADAS PROPORCIONAIS + OCR LOCAL (TESSERACT.JS)
        ----------------------------------------------------------------------- */
+    function loadImageElement(objectUrl) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = objectUrl;
+      });
+    }
+
+    function cropRoiToDataUrl(img, roi, scale = 2.5) {
+      const sx = Math.max(0, Math.floor(img.naturalWidth * roi.x));
+      const sy = Math.max(0, Math.floor(img.naturalHeight * roi.y));
+      const sw = Math.max(1, Math.floor(img.naturalWidth * roi.w));
+      const sh = Math.max(1, Math.floor(img.naturalHeight * roi.h));
+
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(sw * scale);
+      canvas.height = Math.round(sh * scale);
+
+      const ctx = canvas.getContext("2d");
+      ctx.imageSmoothingEnabled = true;
+      ctx.filter = "grayscale(100%) contrast(175%)";
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+
+      const dataUrl = canvas.toDataURL("image/png");
+      // Libera buffer do canvas imediatamente
+      canvas.width = 0;
+      canvas.height = 0;
+      return dataUrl;
+    }
+
+    async function extractTacticalSlot(objectUrl, statusEl) {
+      const img = await loadImageElement(objectUrl);
+
+      statusEl.textContent = "Lendo formação...";
+      const cropFormacao = cropRoiToDataUrl(img, TACTICAL_ROIS.formacao, 2.5);
+      const resFormacao = await Tesseract.recognize(cropFormacao, "eng");
+
+      statusEl.textContent = "Lendo estilo...";
+      const cropEstilo = cropRoiToDataUrl(img, TACTICAL_ROIS.estilo, 2.5);
+      const resEstilo = await Tesseract.recognize(cropEstilo, "por+eng");
+
+      statusEl.textContent = "Lendo força...";
+      const cropForca = cropRoiToDataUrl(img, TACTICAL_ROIS.forcaColetiva, 2.2);
+      const resForca = await Tesseract.recognize(cropForca, "eng");
+
+      const rawFormacao = (resFormacao?.data?.text || "").trim();
+      const rawEstilo = (resEstilo?.data?.text || "").trim();
+      const rawForca = (resForca?.data?.text || "").trim();
+
+      return {
+        formacao: cleanFormacao(rawFormacao),
+        estilo: cleanEstiloJogo(rawEstilo),
+        forcaColetiva: cleanForcaColetiva(rawForca),
+        raw: { rawFormacao, rawEstilo, rawForca }
+      };
+    }
+
     async function runOcrForSlot(slot, file) {
       const card = document.querySelector(`.ocr-card[data-slot="${slot}"]`);
       const statusEl = document.getElementById(`status-${slot}`);
@@ -628,27 +1015,36 @@
       card.classList.remove("done");
       card.classList.add("processing");
       iconEl.textContent = "⋯";
-      statusEl.textContent = "Lendo 0%";
+      statusEl.textContent = "Processando...";
 
       const tempObjectUrl = URL.createObjectURL(file);
 
       try {
-        const result = await Tesseract.recognize(tempObjectUrl, "por+eng", {
-          logger: (m) => {
-            if (m.status === "recognizing text" && typeof m.progress === "number") {
-              statusEl.textContent = `Lendo ${Math.round(m.progress * 100)}%`;
-            }
-          }
-        });
+        if (slot === "meuTime" || slot === "adversario") {
+          const tacticalData = await extractTacticalSlot(tempObjectUrl, statusEl);
+          extractionState[slot] = tacticalData;
 
-        const extractedText = (result?.data?.text || "").trim();
-        extractionState[slot] = extractedText || "(nenhum texto detectado)";
+          const miniEl = document.getElementById(`tactical-${slot}`);
+          miniEl.innerHTML =
+            `<strong>${tacticalData.formacao}</strong> • ${tacticalData.estilo}` +
+            (tacticalData.forcaColetiva ? `<br>Força: ${tacticalData.forcaColetiva}` : "");
+          miniEl.classList.add("visible");
+        } else {
+          const result = await Tesseract.recognize(tempObjectUrl, "por+eng", {
+            logger: (m) => {
+              if (m.status === "recognizing text" && typeof m.progress === "number") {
+                statusEl.textContent = `Lendo ${Math.round(m.progress * 100)}%`;
+              }
+            }
+          });
+          extractionState[slot] = (result?.data?.text || "").trim() || "(nenhum texto detectado)";
+        }
 
         card.classList.remove("processing");
         card.classList.add("done");
         iconEl.textContent = "✓";
         statusEl.textContent = "Extraído";
-        showToast(`${SLOT_LABELS[slot]} lido com sucesso.`);
+        showToast(`${SLOT_LABELS[slot]} extraído com sucesso.`);
       } catch (err) {
         console.error(`Erro no OCR [${slot}]:`, err);
         card.classList.remove("processing");
@@ -656,7 +1052,6 @@
         statusEl.textContent = "Erro — tentar novamente";
         showToast("Falha na leitura do print.");
       } finally {
-        // Descarta imediatamente a referência da imagem da memória
         URL.revokeObjectURL(tempObjectUrl);
         const inputEl = document.getElementById(`input-${slot}`);
         if (inputEl) inputEl.value = "";
@@ -665,7 +1060,7 @@
     }
 
     /* -----------------------------------------------------------------------
-       [8.6] EVENTOS DOS 4 BLOCOS FIXOS E BOTÕES DE AÇÃO
+       [8.7] EVENTOS DOS 4 BLOCOS FIXOS E BOTÕES DE AÇÃO
        ----------------------------------------------------------------------- */
     document.querySelectorAll(".ocr-card").forEach((card) => {
       const slot = card.dataset.slot;
@@ -694,7 +1089,16 @@
         card.classList.remove("done", "processing");
         iconEl.textContent = "+";
         statusEl.textContent = "Subir print";
+
+        const miniEl = document.getElementById(`tactical-${slot}`);
+        if (miniEl) {
+          miniEl.innerHTML = "";
+          miniEl.classList.remove("visible");
+        }
       });
+
+      // Mantém MEU TIME fixo e volta ADVERSÁRIO para vazio
+      resetAdversarioSelect();
       updatePreviewAndButton();
     }
 
@@ -709,26 +1113,41 @@
         return;
       }
 
+      const adversarioNome = getSelectedAdversario();
+      if (extractionState.adversario && !adversarioNome) {
+        showToast("Selecione o nome do adversário antes de salvar.");
+        selectAdversario.focus();
+        return;
+      }
+
       const saveBtn = document.getElementById("btn-salvar");
       saveBtn.disabled = true;
 
       try {
         const now = new Date();
         const docId = generateDeterministicId(now);
+        const meuTimeNome = getSelectedMeuTime();
+
         const payload = {
           id: docId,
           criadoEm: serverTimestamp(),
           dataLocal: now.toLocaleString("pt-BR"),
-          blocosExtraidos: {
-            meuTime: extractionState.meuTime,
-            adversario: extractionState.adversario,
+          meuTime: {
+            nome: meuTimeNome,
+            taticaInicial: extractionState.meuTime
+          },
+          adversario: {
+            nome: adversarioNome || null,
+            taticaInicial: extractionState.adversario
+          },
+          blocosBrutos: {
             primeiroTempo: extractionState.primeiroTempo,
             fimPartida: extractionState.fimPartida
           }
         };
 
         await setDoc(doc(db, "partidas", docId), payload);
-        showToast("Dados da partida salvos (sem imagens).");
+        showToast("Partida salva (sem imagens).");
         resetExtractionForm();
       } catch (err) {
         console.error("Erro ao salvar partida:", err);
@@ -738,7 +1157,7 @@
     });
 
     /* -----------------------------------------------------------------------
-       [8.7] DASHBOARD EM TEMPO REAL (FIRESTORE onSnapshot)
+       [8.8] DASHBOARD EM TEMPO REAL (FIRESTORE onSnapshot)
        ----------------------------------------------------------------------- */
     function subscribeMatches() {
       const q = query(collection(db, "partidas"), orderBy("criadoEm", "desc"));
@@ -764,20 +1183,24 @@
           listEl.innerHTML = "";
           snapshot.forEach((docSnap) => {
             const data = docSnap.data();
-            const blocos = data.blocosExtraidos || {};
-            const preenchidos = Object.entries(blocos)
-              .filter(([, v]) => Boolean(v))
-              .map(([k]) => SLOT_LABELS[k] || k);
+            const meuNome = data.meuTime?.nome || "Cruzeiro";
+            const advNome = data.adversario?.nome || "Adversário";
+            const meuTat = data.meuTime?.taticaInicial;
+            const advTat = data.adversario?.taticaInicial;
+
+            const resumoMeu = meuTat ? `${meuTat.formacao} (${meuTat.estilo})` : "—";
+            const resumoAdv = advTat ? `${advTat.formacao} (${advTat.estilo})` : "—";
 
             const item = document.createElement("div");
             item.className = "match-item";
             item.innerHTML = `
               <div class="match-item-top">
-                <span>${data.dataLocal || docSnap.id}</span>
-                <span>${preenchidos.length}/4 blocos</span>
+                <span>${meuNome} × ${advNome}</span>
+                <span>${data.dataLocal || ""}</span>
               </div>
               <div class="match-item-meta">
-                Lidos: ${preenchidos.join(" • ") || "Nenhum"}
+                ${meuNome}: ${resumoMeu}<br />
+                ${advNome}: ${resumoAdv}
               </div>
             `;
             listEl.appendChild(item);
@@ -791,7 +1214,7 @@
     }
 
     /* -----------------------------------------------------------------------
-       [8.8] NAVEGAÇÃO INFERIOR + SUPORTE AO BOTÃO VOLTAR DO ANDROID
+       [8.9] NAVEGAÇÃO INFERIOR + SUPORTE AO BOTÃO VOLTAR DO ANDROID
        ----------------------------------------------------------------------- */
     function navigateTo(target, pushHistory = true) {
       if (target === currentScreen) return;
@@ -819,7 +1242,8 @@
 
     history.replaceState({ screen: "inicio" }, "", "#inicio");
 
-    // Inicia conexão Firebase
+    // Inicializa dropdowns e Firebase
+    populateTeamSelects();
     initFirebase();
   </script>
 </body>
