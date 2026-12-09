@@ -984,6 +984,10 @@
       if (extractionState.fimPartida) {
         lines.push(formatScoutPreview("FIM DA PARTIDA", extractionState.fimPartida));
       }
+
+      previewBox.classList.add("visible");
+      previewContent.textContent = lines.join("\n\n");
+    }
     /* -----------------------------------------------------------------------
        [8.6] RECORTE POR COORDENADAS PROPORCIONAIS + OCR LOCAL (TESSERACT.JS)
        ----------------------------------------------------------------------- */
@@ -1203,7 +1207,102 @@
         updatePreviewAndButton();
       }
     }
+/* -----------------------------------------------------------------------
+       [8.7] EVENTOS DOS 4 BLOCOS FIXOS E BOTÕES DE AÇÃO
+       ----------------------------------------------------------------------- */
+    document.querySelectorAll(".ocr-card").forEach((card) => {
+      const slot = card.dataset.slot;
+      const inputEl = document.getElementById(`input-${slot}`);
 
+      card.addEventListener("click", () => inputEl.click());
+      card.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          inputEl.click();
+        }
+      });
+
+      inputEl.addEventListener("change", (e) => {
+        const file = e.target.files?.[0];
+        if (file) runOcrForSlot(slot, file);
+      });
+    });
+
+    function resetExtractionForm() {
+      Object.keys(extractionState).forEach((slot) => {
+        extractionState[slot] = null;
+        const card = document.querySelector(`.ocr-card[data-slot="${slot}"]`);
+        const statusEl = document.getElementById(`status-${slot}`);
+        const iconEl = card.querySelector(".ocr-icon");
+        card.classList.remove("done", "processing");
+        iconEl.textContent = "+";
+        statusEl.textContent = "Subir print";
+
+        const miniEl = document.getElementById(`tactical-${slot}`);
+        if (miniEl) {
+          miniEl.innerHTML = "";
+          miniEl.classList.remove("visible");
+        }
+      });
+
+      // Mantém MEU TIME fixo e volta ADVERSÁRIO para vazio
+      resetAdversarioSelect();
+      updatePreviewAndButton();
+    }
+
+    document.getElementById("btn-limpar").addEventListener("click", () => {
+      resetExtractionForm();
+      showToast("Blocos limpos.");
+    });
+
+    document.getElementById("btn-salvar").addEventListener("click", async () => {
+      if (!db) {
+        showToast("Firestore ainda não conectado.");
+        return;
+      }
+
+      const adversarioNome = getSelectedAdversario();
+      if (extractionState.adversario && !adversarioNome) {
+        showToast("Selecione o nome do adversário antes de salvar.");
+        selectAdversario.focus();
+        return;
+      }
+
+      const saveBtn = document.getElementById("btn-salvar");
+      saveBtn.disabled = true;
+
+      try {
+        const now = new Date();
+        const docId = generateDeterministicId(now);
+        const meuTimeNome = getSelectedMeuTime();
+
+        const payload = {
+          id: docId,
+          criadoEm: serverTimestamp(),
+          dataLocal: now.toLocaleString("pt-BR"),
+          meuTime: {
+            nome: meuTimeNome,
+            taticaInicial: extractionState.meuTime
+          },
+          adversario: {
+            nome: adversarioNome || null,
+            taticaInicial: extractionState.adversario
+          },
+          scout: {
+            primeiroTempo: extractionState.primeiroTempo,
+            fimPartida: extractionState.fimPartida
+          }
+        };
+
+        await setDoc(doc(db, "partidas", docId), payload);
+        showToast("Partida salva (sem imagens).");
+        resetExtractionForm();
+      } catch (err) {
+        console.error("Erro ao salvar partida:", err);
+        showToast("Erro ao salvar no Firestore.");
+        updatePreviewAndButton();
+      }
+    });
     /* -----------------------------------------------------------------------
        [8.8] DASHBOARD EM TEMPO REAL (FIRESTORE onSnapshot)
        ----------------------------------------------------------------------- */
