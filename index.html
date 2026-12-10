@@ -1703,6 +1703,23 @@
           Toque em qualquer partida (bolha) para inspecionar <strong>IV</strong>, <strong>TCL</strong>, <strong>Posse</strong> e o diagnóstico do quadrante.
         </div>
       </div>
+      <!-- 3.1 Radar de Intensidade de Pressão vs. Limpeza Defensiva -->
+      <div id="dash-pressure-card" class="dash-card">
+        <div class="dash-card-head">
+          <div class="dash-card-title">Pressão (PPDA) × Limpeza Defensiva</div>
+          <div id="dash-pressure-legend" class="matrix-legend"></div>
+        </div>
+
+        <div id="dash-pressure-kpis" class="dash-kpi-strip"></div>
+
+        <div class="matrix-wrap">
+          <div id="dash-pressure-canvas"></div>
+        </div>
+
+        <div id="dash-pressure-inspector" class="dash-zone-inspector">
+          Toque em qualquer partida (bolha) para inspecionar <strong>PPDA</strong>, <strong>IPE</strong> e <strong>LD</strong> (tamanho da bolha).
+        </div>
+      </div>
       <div id="match-list" class="match-list">
         <div class="dash-empty">
           Nenhuma extração salva ainda.<br />
@@ -3067,6 +3084,7 @@
           renderSpatialSankey(snapshot);
           renderFunnelConstruction(snapshot);
           renderPossessionMatrix(snapshot);
+          renderPressureRadar(snapshot);
 
           const listEl = document.getElementById("match-list");
           const counterEl = document.getElementById("dash-counter");
@@ -4501,6 +4519,196 @@
           <div>• <strong>Estilo:</strong> ${target.estilo} &nbsp;|&nbsp; <strong>Posse:</strong> ${target.posse}%</div>
           <div>• <strong>IV:</strong> ${target.iv.toFixed(1)} (${target.passesCertos} passes / ${target.chutes} chutes) &nbsp;|&nbsp; <strong>TCL:</strong> ${target.tcl.toFixed(1)}% (${target.gols}/${target.chutesNoGol})</div>
           <div style="margin-top:4px;opacity:0.92;"><strong>Diagnóstico:</strong> ${diag}</div>
+        `;
+      }
+    }
+    /* -----------------------------------------------------------------------
+       [8.14] DASHBOARD 3.1: RADAR DE INTENSIDADE DE PRESSÃO vs. LIMPEZA DEFENSIVA
+       ----------------------------------------------------------------------- */
+    const dashPressureLegend = document.getElementById("dash-pressure-legend");
+    const dashPressureKpis = document.getElementById("dash-pressure-kpis");
+    const dashPressureCanvas = document.getElementById("dash-pressure-canvas");
+    const dashPressureInspector = document.getElementById("dash-pressure-inspector");
+
+    let selectedPressureMatchId = null;
+
+    function renderPressureRadar(snapshot) {
+      const matches = [];
+      if (snapshot) {
+        snapshot.forEach((docSnap) => {
+          const d = docSnap.data();
+          const meu = d.scout?.fimPartida?.meuTime;
+          const adv = d.scout?.fimPartida?.adversario;
+          if (!meu?.stats || !adv?.stats) return;
+
+          const passesAdv = Number(adv.stats.passes);
+          const posseAdv = Number(adv.stats.posseBola);
+          const desarmes = Number(meu.stats.desarmes);
+          const interceptacoes = Number(meu.stats.interceptacoes);
+          const faltas = Number(meu.stats.faltas);
+
+          const acoesDef = desarmes + interceptacoes + faltas;
+          if (!acoesDef || !posseAdv || Number.isNaN(passesAdv)) return;
+
+          const ppda = passesAdv / acoesDef;
+          const ipe = desarmes / posseAdv;
+          const ld = desarmes > 0 ? faltas / desarmes : faltas;
+          const estilo = d.meuTime?.taticaInicial?.estilo || "Outro";
+
+          matches.push({
+            id: docSnap.id,
+            rodada: d.rodada || "?",
+            adversario: d.adversario?.nome || "Adversário",
+            placar: `${meu.gols ?? "?"} × ${adv.gols ?? "?"}`,
+            estilo,
+            passesAdv,
+            posseAdv,
+            desarmes,
+            interceptacoes,
+            faltas,
+            ppda,
+            ipe,
+            ld
+          });
+        });
+      }
+
+      const estilosUsados = Array.from(new Set(matches.map((m) => m.estilo)));
+      const legendList = estilosUsados.length ? estilosUsados : Object.keys(STYLE_COLORS).slice(0, 4);
+      dashPressureLegend.innerHTML = legendList
+        .map(
+          (est) =>
+            `<span class="matrix-legend-item"><span class="matrix-legend-dot" style="background:${getStyleColor(est)}"></span>${est}</span>`
+        )
+        .join("");
+
+      if (matches.length === 0) {
+        dashPressureKpis.innerHTML = `
+          <div class="dash-kpi-box"><div class="dash-kpi-val">—</div><div class="dash-kpi-lbl">PPDA Médio</div></div>
+          <div class="dash-kpi-box"><div class="dash-kpi-val">—</div><div class="dash-kpi-lbl">IPE Médio</div></div>
+          <div class="dash-kpi-box"><div class="dash-kpi-val">—</div><div class="dash-kpi-lbl">LD Médio</div></div>
+        `;
+        dashPressureCanvas.innerHTML = `<div class="sankey-empty">Salve o scout de <strong>FIM DA PARTIDA</strong> para plotar o radar de pressão.</div>`;
+        dashPressureInspector.innerHTML = `Nenhuma partida completa registrada nesta temporada ainda.`;
+        return;
+      }
+
+      const avgPPDA = matches.reduce((s, m) => s + m.ppda, 0) / matches.length;
+      const avgIPE = matches.reduce((s, m) => s + m.ipe, 0) / matches.length;
+      const avgLD = matches.reduce((s, m) => s + m.ld, 0) / matches.length;
+
+      dashPressureKpis.innerHTML = `
+        <div class="dash-kpi-box">
+          <div class="dash-kpi-val">${avgPPDA.toFixed(1)}</div>
+          <div class="dash-kpi-lbl">PPDA Médio</div>
+        </div>
+        <div class="dash-kpi-box">
+          <div class="dash-kpi-val">${avgIPE.toFixed(2)}</div>
+          <div class="dash-kpi-lbl">IPE Médio</div>
+        </div>
+        <div class="dash-kpi-box">
+          <div class="dash-kpi-val">${avgLD.toFixed(2)}</div>
+          <div class="dash-kpi-lbl">LD (Faltas/Des.)</div>
+        </div>
+      `;
+
+      // Escalas do gráfico SVG
+      const svgW = 320;
+      const svgH = 235;
+      const padL = 34;
+      const padR = 14;
+      const padT = 16;
+      const padB = 28;
+      const plotW = svgW - padL - padR;
+      const plotH = svgH - padT - padB;
+
+      const maxPPDA = Math.max(22, Math.ceil(Math.max(...matches.map((m) => m.ppda)) * 1.15));
+      const maxIPE = Math.max(0.4, Math.max(...matches.map((m) => m.ipe)) * 1.2);
+      const maxLD = Math.max(1, ...matches.map((m) => m.ld));
+
+      const xScale = (ppda) => padL + (Math.min(ppda, maxPPDA) / maxPPDA) * plotW;
+      const yScale = (ipe) => padT + plotH - (Math.min(ipe, maxIPE) / maxIPE) * plotH;
+
+      const x10 = xScale(10);
+      const x15 = xScale(15);
+      const yAvg = yScale(avgIPE);
+
+      let svg = `
+        <!-- Faixas de referência de PPDA (<=10 Pressão Alta | >15 Bloco Baixo) -->
+        <rect x="${padL}" y="${padT}" width="${(x10 - padL).toFixed(1)}" height="${plotH}" fill="rgba(0, 229, 195, 0.06)" />
+        <rect x="${x15.toFixed(1)}" y="${padT}" width="${(padL + plotW - x15).toFixed(1)}" height="${plotH}" fill="rgba(255, 152, 0, 0.07)" />
+
+        <!-- Eixos externos -->
+        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="rgba(0,229,195,0.35)" stroke-width="1" />
+        <line x1="${padL}" y1="${padT + plotH}" x2="${padL + plotW}" y2="${padT + plotH}" stroke="rgba(0,229,195,0.35)" stroke-width="1" />
+
+        <!-- Linhas tracejadas de referência -->
+        <line x1="${x10.toFixed(1)}" y1="${padT}" x2="${x10.toFixed(1)}" y2="${padT + plotH}" stroke="rgba(0,229,195,0.4)" stroke-dasharray="4 3" stroke-width="1" />
+        <line x1="${x15.toFixed(1)}" y1="${padT}" x2="${x15.toFixed(1)}" y2="${padT + plotH}" stroke="rgba(255,152,0,0.45)" stroke-dasharray="4 3" stroke-width="1" />
+        <line x1="${padL}" y1="${yAvg.toFixed(1)}" x2="${padL + plotW}" y2="${yAvg.toFixed(1)}" stroke="rgba(255,255,255,0.22)" stroke-dasharray="4 3" stroke-width="1" />
+
+        <!-- Rótulos das zonas -->
+        <text x="${padL + 4}" y="${padT + 11}" fill="#00e5c3" font-size="7.2" font-weight="700" opacity="0.85">PRESSÃO ALTA</text>
+        <text x="${padL + plotW - 4}" y="${padT + 11}" text-anchor="end" fill="#ffbe55" font-size="7.2" font-weight="700" opacity="0.85">BLOCO BAIXO</text>
+
+        <!-- Marcações dos eixos -->
+        <text x="${padL - 4}" y="${padT + 4}" text-anchor="end" fill="#00a896" font-size="7.5">${maxIPE.toFixed(2)}</text>
+        <text x="${padL - 4}" y="${(yAvg + 3).toFixed(1)}" text-anchor="end" fill="#ffffff" font-size="7.2" opacity="0.75">${avgIPE.toFixed(2)}</text>
+        <text x="${padL - 4}" y="${padT + plotH}" text-anchor="end" fill="#00a896" font-size="7.5">0</text>
+
+        <text x="${padL}" y="${svgH - 12}" fill="#00a896" font-size="7.5">0</text>
+        <text x="${x10.toFixed(1)}" y="${svgH - 12}" text-anchor="middle" fill="#00e5c3" font-size="7.5">10</text>
+        <text x="${x15.toFixed(1)}" y="${svgH - 12}" text-anchor="middle" fill="#ffbe55" font-size="7.5">15</text>
+        <text x="${padL + plotW}" y="${svgH - 12}" text-anchor="end" fill="#00a896" font-size="7.5">${maxPPDA}</text>
+        <text x="${padL + plotW / 2}" y="${svgH - 2}" text-anchor="middle" fill="#00a896" font-size="7.5" font-weight="700">PPDA Adaptado (Passes Adv. / Ações Def.) →</text>
+      `;
+
+      // Bolhas das partidas (tamanho proporcional ao LD — Limpeza Defensiva)
+      matches.forEach((m) => {
+        const cx = xScale(m.ppda);
+        const cy = yScale(m.ipe);
+        const r = Math.max(4.5, Math.min(13, 4.5 + (m.ld / maxLD) * 8.5));
+        const color = getStyleColor(m.estilo);
+        const isSel = selectedPressureMatchId === m.id;
+        const op = selectedPressureMatchId ? (isSel ? "1" : "0.28") : "0.78";
+
+        svg += `<circle class="matrix-dot ${isSel ? "selected" : ""}" data-pressure-id="${m.id}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r.toFixed(1)}" fill="${color}" fill-opacity="${op}" stroke="${color}" stroke-width="1.2" />`;
+      });
+
+      dashPressureCanvas.innerHTML = `<svg class="matrix-svg" viewBox="0 0 ${svgW} ${svgH}">${svg}</svg>`;
+
+      dashPressureCanvas.querySelectorAll(".matrix-dot").forEach((dot) => {
+        dot.addEventListener("click", () => {
+          const id = dot.dataset.pressureId;
+          selectedPressureMatchId = selectedPressureMatchId === id ? null : id;
+          renderPressureRadar(lastMatchesSnapshot);
+        });
+      });
+
+      // Painel inspetor com diagnóstico de coerência defensiva
+      const target = matches.find((m) => m.id === selectedPressureMatchId) || matches[0];
+      if (target) {
+        const isLinhaAlta = target.estilo === "Posse de bola" || target.estilo === "Contra-ataque rápido";
+        let diag = "";
+
+        if (isLinhaAlta && target.ppda > 15) {
+          diag = `<strong>Alerta de Coerência:</strong> Estilo de linha alta (<em>${target.estilo}</em>) com PPDA > 15. A pressão pós-perda falhou e expôs a defesa.`;
+        } else if (target.ld >= 0.75) {
+          diag = `<strong>Botes Descobertos (LD alto):</strong> Muitas faltas por desarme (${target.faltas}F / ${target.desarmes}D). Atenção a defensores com estilo <em>O Destruidor</em> gerando faltas perto da área.`;
+        } else if (target.ppda <= 10) {
+          diag = `<strong>Pressão Alta Sufocante:</strong> Excelente intensidade sem bola (PPDA ≤ 10) com marcação limpa.`;
+        } else if (target.ppda > 15) {
+          diag = `<strong>Bloco Baixo Reativo:</strong> Postura compacta esperando o erro rival para transitar.`;
+        } else {
+          diag = `<strong>Pressão Intermediária Equilibrada:</strong> Controle defensivo consistente e sem excesso de faltas.`;
+        }
+
+        const prefix = selectedPressureMatchId ? "PARTIDA SELECIONADA" : "ÚLTIMA PARTIDA";
+        dashPressureInspector.innerHTML = `
+          <div class="dash-inspector-title">${prefix} • R${target.rodada} vs ${target.adversario} (${target.placar})</div>
+          <div>• <strong>PPDA:</strong> ${target.ppda.toFixed(1)} (${target.passesAdv} passes adv. / ${target.desarmes + target.interceptacoes + target.faltas} ações)</div>
+          <div>• <strong>IPE:</strong> ${target.ipe.toFixed(2)} (${target.desarmes} desarmes / ${target.posseAdv}% posse adv.) &nbsp;|&nbsp; <strong>LD:</strong> ${target.ld.toFixed(2)} (${target.faltas} faltas)</div>
+          <div style="margin-top:4px;opacity:0.92;">${diag}</div>
         `;
       }
     }
