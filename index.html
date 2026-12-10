@@ -1666,6 +1666,26 @@
           Toque em um fluxo para inspecionar <strong>W(z<sub>a</sub> → z<sub>g</sub>)</strong> e <strong>ΔFaixa</strong>.
         </div>
       </div>
+      <!-- 1.3 Funil de Eficiência de Construção e Proxy de Gols Esperados (PSxG) -->
+      <div id="dash-funnel-card" class="dash-card">
+        <div class="dash-card-head">
+          <div class="dash-card-title">Funil de Construção &amp; Proxy PSxG</div>
+          <div class="dash-layer-switch">
+            <button type="button" class="dash-layer-btn active" data-funnel-team="meuTime">Meu Time (Construção)</button>
+            <button type="button" class="dash-layer-btn" data-funnel-team="adversario">Adversário (Controle)</button>
+          </div>
+        </div>
+
+        <div id="dash-funnel-kpis" class="dash-kpi-strip"></div>
+
+        <div class="sankey-wrap" style="padding: 12px 10px;">
+          <div id="dash-funnel-canvas"></div>
+        </div>
+
+        <div id="dash-funnel-inspector" class="dash-zone-inspector">
+          Análise de eficiência em 4 etapas: Circulação, Penetração, Enquadramento e Conversão.
+        </div>
+      </div>
       <!-- 2.1 Matriz de Posse vs. Verticalidade e Letalidade (Quadrantes) -->
       <div id="dash-matrix-card" class="dash-card">
         <div class="dash-card-head">
@@ -1955,6 +1975,12 @@
     const selectMeuTime = document.getElementById("select-meuTime");
     const customMeuTime = document.getElementById("custom-meuTime");
 
+    // Elementos do Funil de Eficiência (PSxG)
+    const dashFunnelCard = document.getElementById("dash-funnel-card");
+    const dashFunnelKpis = document.getElementById("dash-funnel-kpis");
+    const dashFunnelCanvas = document.getElementById("dash-funnel-canvas");
+    const dashFunnelInspector = document.getElementById("dash-funnel-inspector");
+    let activeFunnelTeam = "meuTime"; // "meuTime" | "adversario"
     const advDropdown = document.getElementById("adv-dropdown");
     const advCard = document.querySelector('.ocr-card[data-slot="adversario"]');
     const advTrigger = document.getElementById("adv-trigger");
@@ -3039,6 +3065,7 @@
           syncRodadaWithDatabase(snapshot);
           renderSpatialHeatmap(snapshot);
           renderSpatialSankey(snapshot);
+          renderFunnelConstruction(snapshot);
           renderPossessionMatrix(snapshot);
 
           const listEl = document.getElementById("match-list");
@@ -4110,6 +4137,174 @@
           <div>• <strong>Progressão Vertical:</strong> ${progTxt}</div>
         `;
       }
+    }
+    /* -----------------------------------------------------------------------
+       [8.12.2] DASHBOARD 1.3: FUNIL DE EFICIÊNCIA DE CONSTRUÇÃO E PROXY PSxG
+       ----------------------------------------------------------------------- */
+    document.querySelectorAll('[data-funnel-team]').forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeFunnelTeam = btn.dataset.funnelTeam;
+        document.querySelectorAll('[data-funnel-team]').forEach((b) =>
+          b.classList.toggle("active", b.dataset.funnelTeam === activeFunnelTeam)
+        );
+        renderFunnelConstruction(lastMatchesSnapshot);
+      });
+    });
+
+    function renderFunnelConstruction(snapshot) {
+      if (!snapshot) return;
+
+      const isMeu = activeFunnelTeam === "meuTime";
+      dashFunnelCard.classList.toggle("mode-def", !isMeu);
+
+      let totalPasses = 0;
+      let totalPassesCertos = 0;
+      let totalChutes = 0;
+      let totalChutesNoGol = 0;
+      let totalGols = 0;
+      let totalDefesasRival = 0;
+      let totalChutesNoGolMeu = 0;
+
+      // Titulares vs Reservas no Funil
+      let golsT = 0;
+      let golsR = 0;
+      let assistT = 0;
+      let assistR = 0;
+
+      snapshot.forEach((docSnap) => {
+        const d = docSnap.data();
+        const fim = d.scout?.fimPartida;
+        if (!fim) return;
+
+        const meu = fim.meuTime;
+        const adv = fim.adversario;
+        const alvo = isMeu ? meu : adv;
+        const rival = isMeu ? adv : meu;
+
+        if (alvo && alvo.stats) {
+          totalPasses += Number(alvo.stats.passes || 0);
+          totalPassesCertos += Number(alvo.stats.passesCertos || 0);
+          totalChutes += Number(alvo.stats.chutes || 0);
+          totalChutesNoGol += Number(alvo.stats.chutesNoGol || 0);
+          totalGols += Number(alvo.gols || 0);
+        }
+        if (rival && rival.stats) {
+          totalDefesasRival += Number(rival.stats.defesas || 0);
+        }
+        if (meu && meu.stats) {
+          totalChutesNoGolMeu += Number(meu.stats.chutesNoGol || 0);
+        }
+
+        // Contagem de Titulares vs Reservas
+        if (Array.isArray(d.gols)) {
+          d.gols.forEach((g) => {
+            const timeAlvo = isMeu ? "meuTime" : "adversario";
+            if (g.time === timeAlvo) {
+              if (g.statusMarcador === "T") golsT++;
+              else if (g.statusMarcador === "R") golsR++;
+              if (g.temAssistencia) {
+                if (g.statusAssistente === "T") assistT++;
+                else if (g.statusAssistente === "R") assistR++;
+              }
+            }
+          });
+        }
+      });
+
+      if (totalPasses === 0 || totalChutes === 0) {
+        dashFunnelCanvas.innerHTML = `<div class="sankey-empty">Sem scouts completos de fim de jogo para gerar o funil.</div>`;
+        dashFunnelKpis.innerHTML = `
+          <div class="dash-kpi-box"><div class="dash-kpi-val">—</div><div class="dash-kpi-lbl">Pontaria</div></div>
+          <div class="dash-kpi-box"><div class="dash-kpi-val">—</div><div class="dash-kpi-lbl">TCL</div></div>
+          <div class="dash-kpi-box"><div class="dash-kpi-val">—</div><div class="dash-kpi-lbl">Proxy IBG</div></div>
+        `;
+        return;
+      }
+
+      // Cálculos do Funil (Image_86ec2e.png)
+      const precPasses = totalPasses > 0 ? (totalPassesCertos / totalPasses) * 100 : 0;
+      const taxaFin = totalPassesCertos > 0 ? (totalChutes / totalPassesCertos) * 100 : 0;
+      const pontaria = totalChutes > 0 ? (totalChutesNoGol / totalChutes) * 100 : 0;
+      const tcl = totalChutesNoGol > 0 ? (totalGols / totalChutesNoGol) * 100 : 0;
+      const ibg = totalChutesNoGolMeu > 0 ? (totalDefesasRival / totalChutesNoGolMeu) * 100 : 0;
+
+      dashFunnelKpis.innerHTML = `
+        <div class="dash-kpi-box">
+          <div class="dash-kpi-val">${pontaria.toFixed(0)}%</div>
+          <div class="dash-kpi-lbl">Pontaria</div>
+        </div>
+        <div class="dash-kpi-box">
+          <div class="dash-kpi-val">${tcl.toFixed(0)}%</div>
+          <div class="dash-kpi-lbl">TCL (Frieza)</div>
+        </div>
+        <div class="dash-kpi-box">
+          <div class="dash-kpi-val">${ibg.toFixed(0)}%</div>
+          <div class="dash-kpi-lbl">Proxy IBG</div>
+        </div>
+      `;
+
+      // Renderização do Funil em SVG
+      const stages = [
+        { label: "1. Circulação (Passes)", val: precPasses, raw: `${totalPassesCertos}/${totalPasses}`, desc: "Precisão de Passes" },
+        { label: "2. Penetração (Chutes)", val: taxaFin, raw: `${totalChutes} chutes`, desc: "Chutes / Passes Certos" },
+        { label: "3. Enquadramento (No Alvo)", val: pontaria, raw: `${totalChutesNoGol}/${totalChutes}`, desc: "Pontaria ao Alvo" },
+        { label: "4. Conversão (Gols)", val: tcl, raw: `${totalGols} gols`, desc: "Taxa Conversão Letal" }
+      ];
+
+      const svgW = 300;
+      const svgH = 180;
+      const h = 34;
+      const gap = 8;
+      const strokeColor = isMeu ? "var(--accent)" : "var(--opp)";
+
+      let svgMarkup = "";
+      stages.forEach((st, i) => {
+        const y = i * (h + gap);
+        // Calcula a largura proporcional
+        const wTop = Math.max(70, (st.val / 100) * 200 + 80);
+        const wBot = i < 3 ? Math.max(70, (stages[i + 1].val / 100) * 200 + 80) : wTop - 30;
+
+        const x1 = (svgW - wTop) / 2;
+        const x2 = x1 + wTop;
+        const x3 = (svgW - wBot) / 2 + wBot;
+        const x4 = (svgW - wBot) / 2;
+
+        const points = `${x1},${y} ${x2},${y} ${x3},${y + h} ${x4},${y + h}`;
+        const fillAlpha = 0.12 + (st.val / 100) * 0.22;
+        const fill = isMeu ? `rgba(0, 229, 195, ${fillAlpha.toFixed(2)})` : `rgba(255, 152, 0, ${fillAlpha.toFixed(2)})`;
+
+        svgMarkup += `
+          <polygon points="${points}" fill="${fill}" stroke="${strokeColor}" stroke-width="1.3" />
+          <text x="${svgW / 2}" y="${y + 14}" text-anchor="middle" fill="#ffffff" font-size="9" font-weight="700">${st.label}</text>
+          <text x="${svgW / 2}" y="${y + 26}" text-anchor="middle" fill="${strokeColor}" font-size="8.5" font-weight="600">${st.val.toFixed(1)}% <tspan fill="#88e0d0" font-size="7.5">(${st.raw})</tspan></text>
+        `;
+      });
+
+      dashFunnelCanvas.innerHTML = `<svg viewBox="0 0 ${svgW} ${svgH}" style="width:100%; display:block;">${svgMarkup}</svg>`;
+
+      // Diagnóstico contextualizado e Inteligência de Titular vs Reserva
+      let gargalo = "";
+      if (taxaFin < 12) {
+        gargalo = `<strong>Gargalo na Penetração (Etapa 2):</strong> Falta ruptura no terço final. Considere acionar um <strong>Jogador de Infiltração</strong> (como Bruno Fernandes) ou usar pontas de velocidade para romper blocos baixos.`;
+      } else if (pontaria < 35) {
+        gargalo = `<strong>Gargalo no Enquadramento (Etapa 3):</strong> Finalizações precipitadas de fora da área. Instrua a equipe a construir até a Zona 14/17 ou usar <strong>Atacante Pivô</strong> para reter a bola.`;
+      } else if (tcl < 28 && ibg > 65) {
+        gargalo = `<strong>Gargalo na Conversão (Etapa 4):</strong> Grande volume no alvo, mas barrado por atuação atípica do goleiro rival (<strong>IBG: ${ibg.toFixed(0)}%</strong>). Evite mudanças táticas drásticas — azar estatístico.`;
+      } else {
+        gargalo = `<strong>Construção Equilibrada:</strong> Equipe eficiente em todas as fases da posse de bola.`;
+      }
+
+      const totalParticipacoes = (golsT + golsR + assistT + assistR);
+      const shareReservas = totalParticipacoes > 0 ? ((golsR + assistR) / totalParticipacoes) * 100 : 0;
+      const sinergiaTxt = totalParticipacoes > 0
+        ? `<br><span style="color:#ffe599;">★ <strong>Sinergia Elenco:</strong> Reservas participaram de ${golsR}G / ${assistR}A (${shareReservas.toFixed(0)}% da produção). Titulares: ${golsT}G / ${assistT}A.</span>`
+        : "";
+
+      dashFunnelInspector.innerHTML = `
+        <div class="dash-inspector-title">DIAGNÓSTICO TÁTICO DO FUNIL (${isMeu ? "NOSSO TIME" : "ADVERSÁRIO"})</div>
+        <div>${gargalo}</div>
+        ${sinergiaTxt}
+      `;
     }
     /* -----------------------------------------------------------------------
        [8.13] DASHBOARD 2.1: MATRIZ DE POSSE vs. VERTICALIDADE E LETALIDADE
