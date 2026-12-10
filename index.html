@@ -1915,6 +1915,32 @@
           Toque em qualquer jogador (bolha) para inspecionar <strong>SO</strong>, <strong>IPC</strong> e <strong>TAG</strong>.
         </div>
       </div>
+      <!-- 7.1 Carta de Controle Estatístico por Ciclos de 5 Rodadas (μ ± σ e Δ%) -->
+      <div id="dash-control-card" class="dash-card">
+        <div class="dash-card-head">
+          <div class="dash-card-title">Carta de Controle • Ciclos de 5 Rodadas</div>
+          <div class="dash-matchup-switch" style="grid-template-columns: repeat(4, 1fr);" aria-label="Selecionar métrica da carta de controle">
+            <button type="button" class="dash-matchup-btn active" data-control-metric="golsSof">Gols Sof.</button>
+            <button type="button" class="dash-matchup-btn" data-control-metric="golsPro">Gols Pró</button>
+            <button type="button" class="dash-matchup-btn" data-control-metric="tcl">TCL (%)</button>
+            <button type="button" class="dash-matchup-btn" data-control-metric="ppda">PPDA</button>
+          </div>
+          <div class="matrix-legend">
+            <span class="matrix-legend-item"><span class="matrix-legend-dot" style="background:#00e5c3;"></span>Média (μ)</span>
+            <span class="matrix-legend-item"><span class="matrix-legend-dot" style="background:rgba(0,229,195,0.28);border:1px solid #00e5c3;"></span>Banda (μ ± σ)</span>
+          </div>
+        </div>
+
+        <div id="dash-control-kpis" class="dash-kpi-strip"></div>
+
+        <div class="matrix-wrap" style="padding: 10px 6px 6px;">
+          <div id="dash-control-canvas"></div>
+        </div>
+
+        <div id="dash-control-inspector" class="dash-zone-inspector">
+          Toque em qualquer ciclo para inspecionar <strong>μ</strong>, <strong>σ</strong> (estabilidade) e <strong>Δ%</strong> entre blocos.
+        </div>
+      </div>
       <div id="match-list" class="match-list">
         <div class="dash-empty">
           Nenhuma extração salva ainda.<br />
@@ -3284,6 +3310,7 @@
           renderTimeline15(snapshot);
           renderMatchupHeatmap(snapshot);
           renderOffensiveRoleMap(snapshot);
+          renderControlChart(snapshot);
 
           const listEl = document.getElementById("match-list");
           const counterEl = document.getElementById("dash-counter");
@@ -5867,6 +5894,254 @@
           <div style="margin-top:4px;opacity:0.92;">${diag.join("<br>")}</div>
         `;
       }
+    }
+    /* -----------------------------------------------------------------------
+       [8.19] DASHBOARD 7.1: CARTA DE CONTROLE ESTATÍSTICO (CICLOS DE 5 RODADAS)
+       ----------------------------------------------------------------------- */
+    const dashControlKpis = document.getElementById("dash-control-kpis");
+    const dashControlCanvas = document.getElementById("dash-control-canvas");
+    const dashControlInspector = document.getElementById("dash-control-inspector");
+
+    let activeControlMetric = "golsSof"; // "golsSof" | "golsPro" | "tcl" | "ppda"
+    let selectedControlCycleId = null;
+
+    const CONTROL_CYCLES = [
+      { id: 0, label: "R1–5",   min: 1,  max: 5 },
+      { id: 1, label: "R6–10",  min: 6,  max: 10 },
+      { id: 2, label: "R11–15", min: 11, max: 15 },
+      { id: 3, label: "R16–20", min: 16, max: 20 },
+      { id: 4, label: "R21–25", min: 21, max: 25 },
+      { id: 5, label: "R26–30", min: 26, max: 30 },
+      { id: 6, label: "R31–38", min: 31, max: 38 }
+    ];
+
+    const CONTROL_METRICS_META = {
+      golsSof: { name: "Gols Sofridos", unit: "", dec: 2, lowerIsBetter: true,  lineColor: "#ff9800", bandFill: "rgba(255, 152, 0, 0.2)" },
+      golsPro: { name: "Gols Marcados", unit: "", dec: 2, lowerIsBetter: false, lineColor: "#00e5c3", bandFill: "rgba(0, 229, 195, 0.18)" },
+      tcl:     { name: "TCL (%)",       unit: "%", dec: 1, lowerIsBetter: false, lineColor: "#00e5c3", bandFill: "rgba(0, 229, 195, 0.18)" },
+      ppda:    { name: "PPDA",          unit: "", dec: 1, lowerIsBetter: true,  lineColor: "#a78bfa", bandFill: "rgba(167, 139, 250, 0.2)" }
+    };
+
+    document.querySelectorAll("[data-control-metric]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeControlMetric = btn.dataset.controlMetric;
+        selectedControlCycleId = null;
+        document.querySelectorAll("[data-control-metric]").forEach((b) =>
+          b.classList.toggle("active", b.dataset.controlMetric === activeControlMetric)
+        );
+        renderControlChart(lastMatchesSnapshot);
+      });
+    });
+
+    function renderControlChart(snapshot) {
+      const meta = CONTROL_METRICS_META[activeControlMetric];
+      const buckets = CONTROL_CYCLES.map((c) => ({ ...c, values: [] }));
+
+      if (snapshot) {
+        snapshot.forEach((docSnap) => {
+          const d = docSnap.data();
+          const rodada = Number(d.rodada);
+          const fim = d.scout?.fimPartida;
+          if (!rodada || !fim?.meuTime || !fim?.adversario) return;
+
+          const bucket = buckets.find((b) => rodada >= b.min && rodada <= b.max);
+          if (!bucket) return;
+
+          const meu = fim.meuTime;
+          const adv = fim.adversario;
+          let val = null;
+
+          if (activeControlMetric === "golsSof") {
+            const g = Number(adv.gols);
+            if (!Number.isNaN(g)) val = g;
+          } else if (activeControlMetric === "golsPro") {
+            const g = Number(meu.gols);
+            if (!Number.isNaN(g)) val = g;
+          } else if (activeControlMetric === "tcl") {
+            const g = Number(meu.gols);
+            const cg = Number(meu.stats?.chutesNoGol || 0);
+            if (!Number.isNaN(g) && cg > 0) val = (g / cg) * 100;
+            else if (!Number.isNaN(g) && cg === 0) val = 0;
+          } else if (activeControlMetric === "ppda") {
+            const pAdv = Number(adv.stats?.passes);
+            const acoes = Number(meu.stats?.desarmes || 0) + Number(meu.stats?.interceptacoes || 0) + Number(meu.stats?.faltas || 0);
+            if (!Number.isNaN(pAdv) && acoes > 0) val = pAdv / acoes;
+          }
+
+          if (val !== null) bucket.values.push(val);
+        });
+      }
+
+      // Calcula μ, σ e Δ% para os ciclos que já possuem jogos
+      const activeCycles = buckets
+        .filter((b) => b.values.length > 0)
+        .map((b) => {
+          const n = b.values.length;
+          const mu = b.values.reduce((s, v) => s + v, 0) / n;
+          const variance = b.values.reduce((s, v) => s + Math.pow(v - mu, 2), 0) / n;
+          const sigma = Math.sqrt(variance);
+          return { ...b, n, mu, sigma, deltaPct: null };
+        });
+
+      for (let i = 1; i < activeCycles.length; i++) {
+        const prev = activeCycles[i - 1].mu;
+        const curr = activeCycles[i].mu;
+        if (prev > 0) {
+          activeCycles[i].deltaPct = ((curr - prev) / prev) * 100;
+        } else if (curr > 0) {
+          activeCycles[i].deltaPct = 100;
+        } else {
+          activeCycles[i].deltaPct = 0;
+        }
+      }
+
+      if (activeCycles.length === 0) {
+        dashControlKpis.innerHTML = `
+          <div class="dash-kpi-box"><div class="dash-kpi-val">—</div><div class="dash-kpi-lbl">μ Atual</div></div>
+          <div class="dash-kpi-box"><div class="dash-kpi-val">—</div><div class="dash-kpi-lbl">σ Atual</div></div>
+          <div class="dash-kpi-box"><div class="dash-kpi-val">—</div><div class="dash-kpi-lbl">Δ% Ciclo</div></div>
+        `;
+        dashControlCanvas.innerHTML = `<div class="sankey-empty">Salve o scout de <strong>FIM DA PARTIDA</strong> para gerar a carta de controle por ciclos.</div>`;
+        dashControlInspector.innerHTML = `Nenhuma partida completa registrada nesta temporada ainda.`;
+        return;
+      }
+
+      const lastCycle = activeCycles[activeCycles.length - 1];
+      const lastDelta = lastCycle.deltaPct;
+      const isGoodDelta = lastDelta === null
+        ? true
+        : meta.lowerIsBetter ? lastDelta <= 0 : lastDelta >= 0;
+
+      dashControlKpis.innerHTML = `
+        <div class="dash-kpi-box">
+          <div class="dash-kpi-val" style="color:${meta.lineColor};">${lastCycle.mu.toFixed(meta.dec)}${meta.unit}</div>
+          <div class="dash-kpi-lbl">μ (${lastCycle.label})</div>
+        </div>
+        <div class="dash-kpi-box">
+          <div class="dash-kpi-val">±${lastCycle.sigma.toFixed(meta.dec)}${meta.unit}</div>
+          <div class="dash-kpi-lbl">σ Dispersão</div>
+        </div>
+        <div class="dash-kpi-box">
+          <div class="dash-kpi-val" style="color:${lastDelta === null ? "var(--accent-dim)" : isGoodDelta ? "var(--accent)" : "var(--danger)"}">
+            ${lastDelta === null ? "—" : `${lastDelta > 0 ? "+" : ""}${lastDelta.toFixed(0)}%`}
+          </div>
+          <div class="dash-kpi-lbl">Δ% vs Ant.</div>
+        </div>
+      `;
+
+      // Escalas do SVG
+      const svgW = 320;
+      const svgH = 210;
+      const padL = 34;
+      const padR = 18;
+      const padT = 24;
+      const padB = 26;
+      const plotW = svgW - padL - padR;
+      const plotH = svgH - padT - padB;
+
+      const maxUpper = Math.max(
+        activeControlMetric === "tcl" ? 60 : activeControlMetric === "ppda" ? 16 : 2.5,
+        ...activeCycles.map((c) => c.mu + c.sigma)
+      ) * 1.15;
+
+      const xForIdx = (i) =>
+        activeCycles.length === 1
+          ? padL + plotW / 2
+          : padL + (i / (activeCycles.length - 1)) * plotW;
+
+      const yScale = (v) => padT + plotH - (Math.max(0, Math.min(v, maxUpper)) / maxUpper) * plotH;
+
+      let svg = `
+        <!-- Eixos -->
+        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="rgba(0,229,195,0.35)" stroke-width="1" />
+        <line x1="${padL}" y1="${padT + plotH}" x2="${padL + plotW}" y2="${padT + plotH}" stroke="rgba(0,229,195,0.35)" stroke-width="1" />
+
+        <!-- Linha guia intermediária -->
+        <line x1="${padL}" y1="${(padT + plotH / 2).toFixed(1)}" x2="${padL + plotW}" y2="${(padT + plotH / 2).toFixed(1)}" stroke="rgba(255,255,255,0.12)" stroke-dasharray="3 3" stroke-width="1" />
+
+        <!-- Marcações eixo Y -->
+        <text x="${padL - 4}" y="${padT + 4}" text-anchor="end" fill="#00a896" font-size="7.5">${maxUpper.toFixed(meta.dec === 2 ? 1 : 0)}${meta.unit}</text>
+        <text x="${padL - 4}" y="${(padT + plotH / 2 + 3).toFixed(1)}" text-anchor="end" fill="#00a896" font-size="7.5">${(maxUpper / 2).toFixed(meta.dec === 2 ? 1 : 0)}${meta.unit}</text>
+        <text x="${padL - 4}" y="${padT + plotH}" text-anchor="end" fill="#00a896" font-size="7.5">0</text>
+      `;
+
+      // Banda sombreada (μ ± σ)
+      if (activeCycles.length >= 2) {
+        const upperPts = activeCycles.map((c, i) => `${xForIdx(i).toFixed(1)},${yScale(c.mu + c.sigma).toFixed(1)}`);
+        const lowerPts = activeCycles.map((c, i) => `${xForIdx(i).toFixed(1)},${yScale(Math.max(0, c.mu - c.sigma)).toFixed(1)}`).reverse();
+        svg += `<polygon points="${upperPts.concat(lowerPts).join(" ")}" fill="${meta.bandFill}" />`;
+
+        // Linha contínua da média (μ)
+        const linePts = activeCycles.map((c, i) => `${xForIdx(i).toFixed(1)},${yScale(c.mu).toFixed(1)}`).join(" ");
+        svg += `<polyline points="${linePts}" fill="none" stroke="${meta.lineColor}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" />`;
+      } else {
+        // Ciclo único: desenha barra vertical de dispersão μ ± σ
+        const c = activeCycles[0];
+        const cx = xForIdx(0);
+        const yTop = yScale(c.mu + c.sigma);
+        const yBot = yScale(Math.max(0, c.mu - c.sigma));
+        svg += `
+          <rect x="${(cx - 18).toFixed(1)}" y="${yTop.toFixed(1)}" width="36" height="${Math.max(4, yBot - yTop).toFixed(1)}" rx="4" fill="${meta.bandFill}" stroke="${meta.lineColor}" stroke-dasharray="3 2" stroke-width="1" />
+        `;
+      }
+
+      // Pontos interativos, rótulos Δ% e eixo X
+      activeCycles.forEach((c, i) => {
+        const cx = xForIdx(i);
+        const cy = yScale(c.mu);
+        const isSel = selectedControlCycleId === c.id;
+
+        if (c.deltaPct !== null) {
+          const good = meta.lowerIsBetter ? c.deltaPct <= 0 : c.deltaPct >= 0;
+          const dColor = good ? "#00e5c3" : "#ff5c77";
+          const dTxt = `${c.deltaPct > 0 ? "+" : ""}${c.deltaPct.toFixed(0)}%`;
+          svg += `<text x="${cx.toFixed(1)}" y="${Math.max(11, cy - 11).toFixed(1)}" text-anchor="middle" fill="${dColor}" font-size="7.5" font-weight="800">${dTxt}</text>`;
+        } else {
+          svg += `<text x="${cx.toFixed(1)}" y="${Math.max(11, cy - 10).toFixed(1)}" text-anchor="middle" fill="#b4fff2" font-size="7.5" font-weight="700">${c.mu.toFixed(meta.dec)}${meta.unit}</text>`;
+        }
+
+        svg += `
+          <circle class="matrix-dot ${isSel ? "selected" : ""}" data-cycle-id="${c.id}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${isSel ? "6" : "4.8"}" fill="${meta.lineColor}" stroke="#030807" stroke-width="1.5" />
+          <text x="${cx.toFixed(1)}" y="${svgH - 8}" text-anchor="middle" fill="${isSel ? "#ffffff" : "#00a896"}" font-size="7.5" font-weight="700">${c.label}</text>
+        `;
+      });
+
+      dashControlCanvas.innerHTML = `<svg class="matrix-svg" viewBox="0 0 ${svgW} ${svgH}">${svg}</svg>`;
+
+      dashControlCanvas.querySelectorAll("[data-cycle-id]").forEach((dot) => {
+        dot.addEventListener("click", () => {
+          const id = Number(dot.dataset.cycleId);
+          selectedControlCycleId = selectedControlCycleId === id ? null : id;
+          renderControlChart(lastMatchesSnapshot);
+        });
+      });
+
+      // Inspetor e Diagnóstico Estatístico
+      const target = activeCycles.find((c) => c.id === selectedControlCycleId) || lastCycle;
+      const diag = [];
+
+      if (activeControlMetric === "golsSof" && target.mu <= 1.0 && target.sigma >= 0.8) {
+        diag.push(`<strong>Alerta de Instabilidade Defensiva:</strong> média baixa (μ = ${target.mu.toFixed(2)}), mas banda larga (σ = ${target.sigma.toFixed(2)}). O time alterna jogos sólidos com apagões.`);
+      } else if (target.n >= 2 && target.mu > 0 && target.sigma > target.mu * 0.6) {
+        diag.push(`<strong>Alta Dispersão (σ = ${target.sigma.toFixed(meta.dec)}${meta.unit}):</strong> grande oscilação entre partidas dentro deste ciclo.`);
+      } else if (target.n >= 2) {
+        diag.push(`<strong>Consistência Estatística:</strong> desvio padrão controlado (σ = ${target.sigma.toFixed(meta.dec)}${meta.unit}) confirma padrão estável no bloco.`);
+      } else {
+        diag.push(`Apenas 1 jogo neste ciclo até o momento; complete o bloco para estabilizar σ.`);
+      }
+
+      if (target.deltaPct !== null) {
+        const good = meta.lowerIsBetter ? target.deltaPct <= 0 : target.deltaPct >= 0;
+        const trendTxt = good ? "evolução sustentada" : "queda de rendimento";
+        diag.push(`<strong>Tendência (Δ%):</strong> ${target.deltaPct > 0 ? "+" : ""}${target.deltaPct.toFixed(1)}% em relação ao ciclo anterior (${trendTxt}).`);
+      }
+
+      const prefix = selectedControlCycleId !== null ? "CICLO SELECIONADO" : "CICLO MAIS RECENTE";
+      dashControlInspector.innerHTML = `
+        <div class="dash-inspector-title">${prefix} • ${target.label} (${target.n} ${target.n === 1 ? "jogo" : "jogos"}) — ${meta.name}</div>
+        <div>• <strong>Média (μ):</strong> ${target.mu.toFixed(meta.dec)}${meta.unit} &nbsp;|&nbsp; <strong>Desvio Padrão (σ):</strong> ±${target.sigma.toFixed(meta.dec)}${meta.unit}</div>
+        <div style="margin-top:4px;opacity:0.92;">${diag.join("<br>")}</div>
+      `;
     }
     // Inicializa dropdowns, G/A e Firebase
     populateTeamSelects();
