@@ -4807,10 +4807,9 @@
             passesCertos,
             chutes,
             chutesNoGol,
-            gols
+            gols,
+            hasPlayer: matchHasPlayerEvent(d, dashFilters.player)
           });
-        });
-      }
 
       // Legenda de cores por Estilo de Jogo
       const estilosUsados = Array.from(new Set(matches.map((m) => m.estilo)));
@@ -4912,9 +4911,12 @@
         const r = Math.max(4.5, Math.min(12.5, 3 + ((m.posse - 25) / 55) * 9));
         const color = getStyleColor(m.estilo);
         const isSel = selectedMatrixMatchId === m.id;
-        const op = selectedMatrixMatchId ? (isSel ? "1" : "0.28") : "0.78";
+        const pActive = dashFilters.player !== "ALL";
+        const strokeC = pActive && m.hasPlayer ? "#ffe838" : color;
+        const strokeW = pActive && m.hasPlayer ? "2.6" : "1.2";
+        const op = selectedMatrixMatchId ? (isSel ? "1" : "0.28") : pActive ? (m.hasPlayer ? "1" : "0.28") : "0.78";
 
-        svg += `<circle class="matrix-dot ${isSel ? "selected" : ""}" data-match-id="${m.id}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r.toFixed(1)}" fill="${color}" fill-opacity="${op}" stroke="${color}" stroke-width="1.2" />`;
+        svg += `<circle class="matrix-dot ${isSel ? "selected" : ""}" data-match-id="${m.id}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r.toFixed(1)}" fill="${color}" fill-opacity="${op}" stroke="${strokeC}" stroke-width="${strokeW}" />`;
       });
 
       dashMatrixCanvas.innerHTML = `<svg class="matrix-svg" viewBox="0 0 ${svgW} ${svgH}">${svg}</svg>`;
@@ -4996,7 +4998,8 @@
             faltas,
             ppda,
             ipe,
-            ld
+            ld,
+            hasPlayer: matchHasPlayerEvent(d, dashFilters.player)
           });
         });
       }
@@ -5098,10 +5101,12 @@
         const r = Math.max(4.5, Math.min(13, 4.5 + (m.ld / maxLD) * 8.5));
         const color = getStyleColor(m.estilo);
         const isSel = selectedPressureMatchId === m.id;
-        const op = selectedPressureMatchId ? (isSel ? "1" : "0.28") : "0.78";
+        const pActive = dashFilters.player !== "ALL";
+        const strokeC = pActive && m.hasPlayer ? "#ffe838" : color;
+        const strokeW = pActive && m.hasPlayer ? "2.6" : "1.2";
+        const op = selectedPressureMatchId ? (isSel ? "1" : "0.28") : pActive ? (m.hasPlayer ? "1" : "0.28") : "0.78";
 
-        svg += `<circle class="matrix-dot ${isSel ? "selected" : ""}" data-pressure-id="${m.id}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r.toFixed(1)}" fill="${color}" fill-opacity="${op}" stroke="${color}" stroke-width="1.2" />`;
-      });
+        svg += `<circle class="matrix-dot ${isSel ? "selected" : ""}" data-pressure-id="${m.id}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r.toFixed(1)}" fill="${color}" fill-opacity="${op}" stroke="${strokeC}" stroke-width="${strokeW}" />`;      });
 
       dashPressureCanvas.innerHTML = `<svg class="matrix-svg" viewBox="0 0 ${svgW} ${svgH}">${svg}</svg>`;
 
