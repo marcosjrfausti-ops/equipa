@@ -1460,6 +1460,113 @@
       border-color: #ffe838;
       color: #ffe838;
     }
+    .prancheta-token.is-inactive .prancheta-dot {
+      border-color: var(--opp);
+      border-style: dashed;
+    }
+
+    .prancheta-token-name {
+      max-width: 68px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      background-color: rgba(0, 0, 0, 0.78);
+      color: #e6fffb;
+      border: 1px solid rgba(0, 229, 195, 0.35);
+      border-radius: 4px;
+      padding: 1px 4px;
+      font-size: 0.56rem;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .prancheta-lineup-box {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      background-color: var(--bg-card);
+      border: 1.5px solid var(--border-color);
+      border-radius: 12px;
+      padding: 10px;
+    }
+
+    .prancheta-lineup-box.open {
+      display: flex;
+    }
+
+    .prancheta-line-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-bottom: 8px;
+      border-bottom: 1px dashed rgba(0, 229, 195, 0.25);
+    }
+
+    .prancheta-line-group:last-child {
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+
+    .prancheta-line-head {
+      font-size: 0.76rem;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .prancheta-line-sub {
+      font-size: 0.62rem;
+      font-weight: 600;
+      color: var(--accent-dim);
+      text-transform: uppercase;
+    }
+
+    .prancheta-row {
+      display: grid;
+      grid-template-columns: 58px 1.25fr 1fr;
+      gap: 5px;
+      align-items: center;
+    }
+
+    .prancheta-input {
+      width: 100%;
+      background-color: var(--bg-input);
+      color: var(--accent);
+      border: 1px solid rgba(0, 229, 195, 0.4);
+      border-radius: 6px;
+      padding: 6px 5px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      outline: none;
+      min-width: 0;
+    }
+
+    .prancheta-input:focus {
+      border-color: var(--accent);
+    }
+
+    .prancheta-input option {
+      background-color: #050d0c;
+      color: var(--accent);
+    }
+
+    .prancheta-input.is-disabled-style {
+      border-color: var(--opp);
+      color: #ffd699;
+      background-color: rgba(255, 152, 0, 0.12);
+    }
+
+    .prancheta-style-warn {
+      grid-column: 1 / -1;
+      font-size: 0.62rem;
+      font-weight: 700;
+      color: var(--opp);
+      padding-left: 2px;
+      margin-top: -2px;
+    }
 
     .nav-btn.active {
       color: var(--accent);
@@ -2110,6 +2217,12 @@
           <span id="prancheta-form-arrow">▾</span>
         </button>
         <div id="prancheta-form-box" class="prancheta-form-box" role="group" aria-label="Escolher formação tática"></div>
+
+        <button type="button" id="prancheta-lineup-btn" class="prancheta-form-btn">
+          <span>Escalação</span>
+          <span id="prancheta-lineup-arrow">▾</span>
+        </button>
+        <div id="prancheta-lineup-box" class="prancheta-lineup-box"></div>
       </div>
 
       <div class="prancheta-stage">
@@ -7942,76 +8055,256 @@
       });
     });
     /* -----------------------------------------------------------------------
-       [8.23] PRANCHETA TÁTICA (FORMAÇÕES EM CAMPO)
+       [8.23] PRANCHETA TÁTICA (FORMAÇÕES + ESCALAÇÃO + DETECTOR DE ESTILO)
        ----------------------------------------------------------------------- */
     const pranchetaFormBtn = document.getElementById("prancheta-form-btn");
     const pranchetaFormLabel = document.getElementById("prancheta-form-label");
     const pranchetaFormArrow = document.getElementById("prancheta-form-arrow");
     const pranchetaFormBox = document.getElementById("prancheta-form-box");
+    const pranchetaLineupBtn = document.getElementById("prancheta-lineup-btn");
+    const pranchetaLineupArrow = document.getElementById("prancheta-lineup-arrow");
+    const pranchetaLineupBox = document.getElementById("prancheta-lineup-box");
     const pranchetaSubtitle = document.getElementById("prancheta-subtitle");
     const pranchetaTokensLayer = document.getElementById("prancheta-tokens-layer");
 
-    const PRANCHETA_FORMATIONS = {
-      "4-3-3": [
-        { pos: "GO",  x: 50, y: 92 },
-        { pos: "LE",  x: 15, y: 74 }, { pos: "ZC",  x: 38, y: 78 }, { pos: "ZC",  x: 62, y: 78 }, { pos: "LD",  x: 85, y: 74 },
-        { pos: "VOL", x: 50, y: 58 }, { pos: "MLG", x: 29, y: 47 }, { pos: "MLG", x: 71, y: 47 },
-        { pos: "PTE", x: 17, y: 23 }, { pos: "CA",  x: 50, y: 15 }, { pos: "PTD", x: 83, y: 23 }
-      ],
-      "4-2-1-3": [
-        { pos: "GO",  x: 50, y: 92 },
-        { pos: "LE",  x: 15, y: 75 }, { pos: "ZC",  x: 38, y: 79 }, { pos: "ZC",  x: 62, y: 79 }, { pos: "LD",  x: 85, y: 75 },
-        { pos: "VOL", x: 36, y: 59 }, { pos: "MLG", x: 64, y: 59 },
-        { pos: "MAT", x: 50, y: 39 },
-        { pos: "PTE", x: 17, y: 22 }, { pos: "CA",  x: 50, y: 14 }, { pos: "PTD", x: 83, y: 22 }
-      ],
-      "4-4-2": [
-        { pos: "GO",  x: 50, y: 92 },
-        { pos: "LE",  x: 15, y: 75 }, { pos: "ZC",  x: 38, y: 79 }, { pos: "ZC",  x: 62, y: 79 }, { pos: "LD",  x: 85, y: 75 },
-        { pos: "MLE", x: 15, y: 48 }, { pos: "MLG", x: 38, y: 52 }, { pos: "MLG", x: 62, y: 52 }, { pos: "MLD", x: 85, y: 48 },
-        { pos: "CA",  x: 37, y: 18 }, { pos: "CA",  x: 63, y: 18 }
-      ],
-      "3-2-3-2": [
-        { pos: "GO",  x: 50, y: 92 },
-        { pos: "ZC",  x: 24, y: 77 }, { pos: "ZC",  x: 50, y: 80 }, { pos: "ZC",  x: 76, y: 77 },
-        { pos: "VOL", x: 36, y: 60 }, { pos: "VOL", x: 64, y: 60 },
-        { pos: "MLE", x: 15, y: 39 }, { pos: "MAT", x: 50, y: 40 }, { pos: "MLD", x: 85, y: 39 },
-        { pos: "CA",  x: 37, y: 17 }, { pos: "CA",  x: 63, y: 17 }
-      ],
-      "3-1-4-2": [
-        { pos: "GO",  x: 50, y: 92 },
-        { pos: "ZC",  x: 24, y: 77 }, { pos: "ZC",  x: 50, y: 80 }, { pos: "ZC",  x: 76, y: 77 },
-        { pos: "VOL", x: 50, y: 62 },
-        { pos: "MLE", x: 14, y: 43 }, { pos: "MAT", x: 37, y: 40 }, { pos: "MAT", x: 63, y: 40 }, { pos: "MLD", x: 86, y: 43 },
-        { pos: "CA",  x: 37, y: 17 }, { pos: "CA",  x: 63, y: 17 }
-      ],
-      "4-2-3-1": [
-        { pos: "GO",  x: 50, y: 92 },
-        { pos: "LE",  x: 15, y: 75 }, { pos: "ZC",  x: 38, y: 79 }, { pos: "ZC",  x: 62, y: 79 }, { pos: "LD",  x: 85, y: 75 },
-        { pos: "VOL", x: 37, y: 58 }, { pos: "VOL", x: 63, y: 58 },
-        { pos: "MLE", x: 17, y: 37 }, { pos: "MAT", x: 50, y: 38 }, { pos: "MLD", x: 83, y: 37 },
-        { pos: "CA",  x: 50, y: 15 }
-      ],
-      "5-2-3": [
-        { pos: "GO",  x: 50, y: 92 },
-        { pos: "LE",  x: 13, y: 68 }, { pos: "ZC",  x: 31, y: 77 }, { pos: "ZC",  x: 50, y: 80 }, { pos: "ZC",  x: 69, y: 77 }, { pos: "LD",  x: 87, y: 68 },
-        { pos: "VOL", x: 37, y: 52 }, { pos: "MLG", x: 63, y: 52 },
-        { pos: "PTE", x: 19, y: 22 }, { pos: "CA",  x: 50, y: 15 }, { pos: "PTD", x: 81, y: 22 }
-      ],
-      "5-2-1-2": [
-        { pos: "GO",  x: 50, y: 92 },
-        { pos: "LE",  x: 13, y: 68 }, { pos: "ZC",  x: 31, y: 77 }, { pos: "ZC",  x: 50, y: 80 }, { pos: "ZC",  x: 69, y: 77 }, { pos: "LD",  x: 87, y: 68 },
-        { pos: "VOL", x: 37, y: 54 }, { pos: "MLG", x: 63, y: 54 },
-        { pos: "MAT", x: 50, y: 37 },
-        { pos: "SA",  x: 37, y: 18 }, { pos: "CA",  x: 63, y: 18 }
-      ]
+    const PRANCHETA_POSITIONS = [
+      "GO", "LE", "ZAG", "LD", "VOL", "MLG", "MLE", "MLD", "MAT", "PTE", "PTD", "SA", "CA"
+    ];
+
+    /* Compatibilidade oficial dos Estilos de Jogo Ofensivos (eFootball) */
+    const OFFENSIVE_STYLE_RULES = {
+      "Básico": ["GO", "LE", "ZAG", "LD", "VOL", "MLG", "MLE", "MLD", "MAT", "PTE", "PTD", "SA", "CA"],
+      "Artilheiro": ["CA"],
+      "Puxa marcação": ["CA", "SA", "MAT"],
+      "Homem de área": ["CA"],
+      "Pivô": ["CA"],
+      "Atacante pivô": ["CA", "SA"],
+      "Armador criativo": ["SA", "PTD", "PTE", "MAT", "MLD", "MLE"],
+      "Ala produtivo": ["PTD", "PTE"],
+      "Lateral móvel": ["PTD", "PTE", "MLD", "MLE"],
+      "Perito em cruzamento": ["PTD", "PTE", "MLD", "MLE"],
+      "Clássico nº 10": ["SA", "MAT"],
+      "Jogador de infiltração": ["SA", "MAT", "MLD", "MLE", "MLG"],
+      "Meia versátil": ["MLD", "MLE", "MLG", "VOL"],
+      "Primeiro volante": ["VOL"],
+      "Orquestrador": ["MLG", "VOL"],
+      "Defensor criativo": ["ZAG"],
+      "Atacante surpresa": ["ZAG"],
+      "Lateral ofensivo": ["LD", "LE"],
+      "Lateral defensivo": ["LD", "LE"],
+      "Lateral atacante": ["LD", "LE"],
+      "Goleiro construtor": ["GO"],
+      "Goleiro adiantado": ["GO"]
     };
 
-    let activePranchetaFormation = "4-3-3";
+    const PRANCHETA_FORMATIONS = {
+      "4-3-3": {
+        lines: [
+          { num: 4, label: "Defesa", slots: [{ pos: "LE", x: 15, y: 74 }, { pos: "ZAG", x: 38, y: 78 }, { pos: "ZAG", x: 62, y: 78 }, { pos: "LD", x: 85, y: 74 }] },
+          { num: 3, label: "Meio-Campo", slots: [{ pos: "MLG", x: 29, y: 47 }, { pos: "VOL", x: 50, y: 58 }, { pos: "MLG", x: 71, y: 47 }] },
+          { num: 3, label: "Ataque", slots: [{ pos: "PTE", x: 17, y: 23 }, { pos: "CA", x: 50, y: 15 }, { pos: "PTD", x: 83, y: 23 }] },
+          { num: 1, label: "Goleiro", slots: [{ pos: "GO", x: 50, y: 92 }] }
+        ]
+      },
+      "4-2-1-3": {
+        lines: [
+          { num: 4, label: "Defesa", slots: [{ pos: "LE", x: 15, y: 75 }, { pos: "ZAG", x: 38, y: 79 }, { pos: "ZAG", x: 62, y: 79 }, { pos: "LD", x: 85, y: 75 }] },
+          { num: 2, label: "Volantes / Meio", slots: [{ pos: "VOL", x: 36, y: 59 }, { pos: "MLG", x: 64, y: 59 }] },
+          { num: 1, label: "Armação", slots: [{ pos: "MAT", x: 50, y: 39 }] },
+          { num: 3, label: "Ataque", slots: [{ pos: "PTE", x: 17, y: 22 }, { pos: "CA", x: 50, y: 14 }, { pos: "PTD", x: 83, y: 22 }] },
+          { num: 1, label: "Goleiro", slots: [{ pos: "GO", x: 50, y: 92 }] }
+        ]
+      },
+      "4-4-2": {
+        lines: [
+          { num: 4, label: "Defesa", slots: [{ pos: "LE", x: 15, y: 75 }, { pos: "ZAG", x: 38, y: 79 }, { pos: "ZAG", x: 62, y: 79 }, { pos: "LD", x: 85, y: 75 }] },
+          { num: 4, label: "Meio-Campo", slots: [{ pos: "MLE", x: 15, y: 48 }, { pos: "MLG", x: 38, y: 52 }, { pos: "MLG", x: 62, y: 52 }, { pos: "MLD", x: 85, y: 48 }] },
+          { num: 2, label: "Ataque", slots: [{ pos: "CA", x: 37, y: 18 }, { pos: "CA", x: 63, y: 18 }] },
+          { num: 1, label: "Goleiro", slots: [{ pos: "GO", x: 50, y: 92 }] }
+        ]
+      },
+      "3-2-3-2": {
+        lines: [
+          { num: 3, label: "Defesa", slots: [{ pos: "ZAG", x: 24, y: 77 }, { pos: "ZAG", x: 50, y: 80 }, { pos: "ZAG", x: 76, y: 77 }] },
+          { num: 2, label: "Volantes", slots: [{ pos: "VOL", x: 36, y: 60 }, { pos: "VOL", x: 64, y: 60 }] },
+          { num: 3, label: "Meia Ofensiva", slots: [{ pos: "MLE", x: 15, y: 39 }, { pos: "MAT", x: 50, y: 40 }, { pos: "MLD", x: 85, y: 39 }] },
+          { num: 2, label: "Ataque", slots: [{ pos: "CA", x: 37, y: 17 }, { pos: "CA", x: 63, y: 17 }] },
+          { num: 1, label: "Goleiro", slots: [{ pos: "GO", x: 50, y: 92 }] }
+        ]
+      },
+      "3-1-4-2": {
+        lines: [
+          { num: 3, label: "Defesa", slots: [{ pos: "ZAG", x: 24, y: 77 }, { pos: "ZAG", x: 50, y: 80 }, { pos: "ZAG", x: 76, y: 77 }] },
+          { num: 1, label: "Volante", slots: [{ pos: "VOL", x: 50, y: 62 }] },
+          { num: 4, label: "Meio / Alas", slots: [{ pos: "MLE", x: 14, y: 43 }, { pos: "MAT", x: 37, y: 40 }, { pos: "MAT", x: 63, y: 40 }, { pos: "MLD", x: 86, y: 43 }] },
+          { num: 2, label: "Ataque", slots: [{ pos: "CA", x: 37, y: 17 }, { pos: "CA", x: 63, y: 17 }] },
+          { num: 1, label: "Goleiro", slots: [{ pos: "GO", x: 50, y: 92 }] }
+        ]
+      },
+      "4-2-3-1": {
+        lines: [
+          { num: 4, label: "Defesa", slots: [{ pos: "LE", x: 15, y: 75 }, { pos: "ZAG", x: 38, y: 79 }, { pos: "ZAG", x: 62, y: 79 }, { pos: "LD", x: 85, y: 75 }] },
+          { num: 2, label: "Volantes", slots: [{ pos: "VOL", x: 37, y: 58 }, { pos: "VOL", x: 63, y: 58 }] },
+          { num: 3, label: "Meias", slots: [{ pos: "MLE", x: 17, y: 37 }, { pos: "MAT", x: 50, y: 38 }, { pos: "MLD", x: 83, y: 37 }] },
+          { num: 1, label: "Ataque", slots: [{ pos: "CA", x: 50, y: 15 }] },
+          { num: 1, label: "Goleiro", slots: [{ pos: "GO", x: 50, y: 92 }] }
+        ]
+      },
+      "5-2-3": {
+        lines: [
+          { num: 5, label: "Defesa", slots: [{ pos: "LE", x: 13, y: 68 }, { pos: "ZAG", x: 31, y: 77 }, { pos: "ZAG", x: 50, y: 80 }, { pos: "ZAG", x: 69, y: 77 }, { pos: "LD", x: 87, y: 68 }] },
+          { num: 2, label: "Meio-Campo", slots: [{ pos: "VOL", x: 37, y: 52 }, { pos: "MLG", x: 63, y: 52 }] },
+          { num: 3, label: "Ataque", slots: [{ pos: "PTE", x: 19, y: 22 }, { pos: "CA", x: 50, y: 15 }, { pos: "PTD", x: 81, y: 22 }] },
+          { num: 1, label: "Goleiro", slots: [{ pos: "GO", x: 50, y: 92 }] }
+        ]
+      },
+      "5-2-1-2": {
+        lines: [
+          { num: 5, label: "Defesa", slots: [{ pos: "LE", x: 13, y: 68 }, { pos: "ZAG", x: 31, y: 77 }, { pos: "ZAG", x: 50, y: 80 }, { pos: "ZAG", x: 69, y: 77 }, { pos: "LD", x: 87, y: 68 }] },
+          { num: 2, label: "Meio-Campo", slots: [{ pos: "VOL", x: 37, y: 54 }, { pos: "MLG", x: 63, y: 54 }] },
+          { num: 1, label: "Armação", slots: [{ pos: "MAT", x: 50, y: 37 }] },
+          { num: 2, label: "Ataque", slots: [{ pos: "SA", x: 37, y: 18 }, { pos: "CA", x: 63, y: 18 }] },
+          { num: 1, label: "Goleiro", slots: [{ pos: "GO", x: 50, y: 92 }] }
+        ]
+      }
+    };
+
+    let activePranchetaFormation = "4-2-1-3";
+    let pranchetaLineupState = []; // [{ pos, estilo, nome, x, y, lineIdx }]
+
+    function isStyleActiveForPos(pos, estilo) {
+      if (!estilo || estilo === "Básico") return true;
+      const allowed = OFFENSIVE_STYLE_RULES[estilo];
+      return !allowed || allowed.includes(pos);
+    }
+
+    function buildLineupFromFormation(formKey) {
+      const form = PRANCHETA_FORMATIONS[formKey] || PRANCHETA_FORMATIONS["4-2-1-3"];
+      const list = [];
+      form.lines.forEach((line, lineIdx) => {
+        line.slots.forEach((slot) => {
+          list.push({
+            pos: slot.pos,
+            estilo: "Básico",
+            nome: "",
+            x: slot.x,
+            y: slot.y,
+            lineIdx
+          });
+        });
+      });
+      return list;
+    }
+
+    function renderPranchetaPitchTokens() {
+      pranchetaTokensLayer.innerHTML = "";
+      pranchetaLineupState.forEach((p) => {
+        const activeStyle = isStyleActiveForPos(p.pos, p.estilo);
+        const el = document.createElement("div");
+        el.className =
+          "prancheta-token" +
+          (p.pos === "GO" ? " is-gk" : "") +
+          (!activeStyle ? " is-inactive" : "");
+        el.style.left = `${p.x}%`;
+        el.style.top = `${p.y}%`;
+
+        const shortName = p.nome ? `<span class="prancheta-token-name">${getShortPlayerName(p.nome)}</span>` : "";
+        el.innerHTML = `<div class="prancheta-dot">${p.pos}</div>${shortName}`;
+        pranchetaTokensLayer.appendChild(el);
+      });
+    }
+
+    function renderPranchetaLineupEditor() {
+      ensureElencoDatalist();
+      const form = PRANCHETA_FORMATIONS[activePranchetaFormation];
+      pranchetaLineupBox.innerHTML = "";
+
+      const styleNames = Object.keys(OFFENSIVE_STYLE_RULES);
+
+      form.lines.forEach((line, lineIdx) => {
+        const grp = document.createElement("div");
+        grp.className = "prancheta-line-group";
+        grp.innerHTML = `<div class="prancheta-line-head">${line.num} <span class="prancheta-line-sub">• ${line.label}</span></div>`;
+
+        pranchetaLineupState.forEach((player, idx) => {
+          if (player.lineIdx !== lineIdx) return;
+
+          const activeStyle = isStyleActiveForPos(player.pos, player.estilo);
+          const row = document.createElement("div");
+          row.className = "prancheta-row";
+
+          // 1. Posição (editável)
+          const selPos = document.createElement("select");
+          selPos.className = "prancheta-input";
+          PRANCHETA_POSITIONS.forEach((posOpt) => {
+            const o = document.createElement("option");
+            o.value = posOpt;
+            o.textContent = posOpt;
+            if (posOpt === player.pos) o.selected = true;
+            selPos.appendChild(o);
+          });
+
+          // 2. Estilo de Jogo Ofensivo
+          const selStyle = document.createElement("select");
+          selStyle.className = "prancheta-input" + (!activeStyle ? " is-disabled-style" : "");
+          styleNames.forEach((stOpt) => {
+            const o = document.createElement("option");
+            o.value = stOpt;
+            o.textContent = stOpt;
+            if (stOpt === player.estilo) o.selected = true;
+            selStyle.appendChild(o);
+          });
+
+          // 3. Nome do Jogador (autocompletar do elenco)
+          const inpName = document.createElement("input");
+          inpName.type = "text";
+          inpName.className = "prancheta-input";
+          inpName.setAttribute("list", "elenco-datalist");
+          inpName.placeholder = "Jogador...";
+          inpName.value = player.nome;
+
+          const warnEl = document.createElement("div");
+          warnEl.className = "prancheta-style-warn";
+          warnEl.style.display = activeStyle ? "none" : "block";
+          warnEl.textContent = `⚠ "${player.estilo}" desativado em ${player.pos} (age como Básico)`;
+
+          const refreshValidation = () => {
+            const ok = isStyleActiveForPos(player.pos, player.estilo);
+            selStyle.classList.toggle("is-disabled-style", !ok);
+            warnEl.style.display = ok ? "none" : "block";
+            warnEl.textContent = `⚠ "${player.estilo}" desativado em ${player.pos} (age como Básico)`;
+            renderPranchetaPitchTokens();
+          };
+
+          selPos.addEventListener("change", () => {
+            pranchetaLineupState[idx].pos = selPos.value;
+            refreshValidation();
+          });
+
+          selStyle.addEventListener("change", () => {
+            pranchetaLineupState[idx].estilo = selStyle.value;
+            refreshValidation();
+          });
+
+          inpName.addEventListener("input", () => {
+            pranchetaLineupState[idx].nome = inpName.value.trim();
+            renderPranchetaPitchTokens();
+          });
+
+          row.appendChild(selPos);
+          row.appendChild(selStyle);
+          row.appendChild(inpName);
+          row.appendChild(warnEl);
+          grp.appendChild(row);
+        });
+
+        pranchetaLineupBox.appendChild(grp);
+      });
+    }
 
     function renderPranchetaFormation(formKey) {
       activePranchetaFormation = formKey;
-      const slots = PRANCHETA_FORMATIONS[formKey] || PRANCHETA_FORMATIONS["4-3-3"];
+      pranchetaLineupState = buildLineupFromFormation(formKey);
 
       pranchetaFormLabel.textContent = `Formação: ${formKey}`;
       pranchetaSubtitle.textContent = `Formação ativa: ${formKey}`;
@@ -8020,15 +8313,8 @@
         b.classList.toggle("active", b.dataset.formation === formKey);
       });
 
-      pranchetaTokensLayer.innerHTML = "";
-      slots.forEach((p) => {
-        const el = document.createElement("div");
-        el.className = "prancheta-token" + (p.pos === "GO" ? " is-gk" : "");
-        el.style.left = `${p.x}%`;
-        el.style.top = `${p.y}%`;
-        el.innerHTML = `<div class="prancheta-dot">${p.pos}</div>`;
-        pranchetaTokensLayer.appendChild(el);
-      });
+      renderPranchetaLineupEditor();
+      renderPranchetaPitchTokens();
     }
 
     function initPrancheta() {
@@ -8052,6 +8338,12 @@
         const isOpen = pranchetaFormBox.classList.toggle("open");
         pranchetaFormBtn.classList.toggle("open", isOpen);
         pranchetaFormArrow.textContent = isOpen ? "▴" : "▾";
+      });
+
+      pranchetaLineupBtn.addEventListener("click", () => {
+        const isOpen = pranchetaLineupBox.classList.toggle("open");
+        pranchetaLineupBtn.classList.toggle("open", isOpen);
+        pranchetaLineupArrow.textContent = isOpen ? "▴" : "▾";
       });
 
       renderPranchetaFormation(activePranchetaFormation);
