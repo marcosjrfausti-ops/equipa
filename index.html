@@ -22,6 +22,9 @@
       --accent-dim: #00a896;      /* Verde-azulado secundário */
       --accent-soft: rgba(0, 229, 195, 0.12);
       --border-color: rgba(0, 229, 195, 0.45);
+      --opp: #ff9800;
+      --opp-dim: #d97a00;
+      --opp-soft: rgba(255, 152, 0, 0.14);
       --danger: #ff5c77;
       --nav-height: 68px;
       --safe-bottom: env(safe-area-inset-bottom, 0px);
@@ -147,14 +150,67 @@
     }
 
     .ocr-card-title {
+      position: relative;
       width: 100%;
+      min-height: 24px;
       font-size: 0.86rem;
       font-weight: 700;
       letter-spacing: 0.06em;
       text-transform: uppercase;
-      padding-bottom: 6px;
+      padding: 0 24px 6px;
       border-bottom: 1px solid rgba(0, 229, 195, 0.35);
       color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .ga-card .ocr-card-title {
+      padding: 0 46px 6px 6px;
+    }
+
+    .card-corner-actions {
+      position: absolute;
+      right: 0;
+      top: 0;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .card-circle-btn {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 1px solid rgba(0, 229, 195, 0.55);
+      background-color: var(--bg-input);
+      color: var(--accent);
+      font-size: 0.68rem;
+      font-weight: 800;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+    }
+
+    .card-circle-btn:hover {
+      background-color: var(--accent-soft);
+      border-color: var(--accent);
+    }
+
+    .card-circle-btn.btn-clear-card:hover {
+      border-color: var(--danger);
+      color: var(--danger);
+      background-color: rgba(255, 92, 119, 0.14);
+    }
+
+    .card-circle-btn.btn-adv-toggle.active {
+      background-color: var(--opp);
+      border-color: var(--opp);
+      color: #000000;
     }
 
     /* Dropdowns internos de MEU TIME e ADVERSÁRIO */
@@ -716,6 +772,64 @@
       border-color: var(--accent);
     }
 
+    /* Tema Laranja quando o botão "A" (Adversário) estiver ativo */
+    .ga-card.is-adversario {
+      border-color: var(--opp);
+    }
+
+    .ga-card.is-adversario:hover {
+      border-color: var(--opp);
+      background-color: rgba(255, 152, 0, 0.08);
+    }
+
+    .ga-card.is-adversario.done {
+      background-color: var(--opp-soft);
+      box-shadow: 0 0 14px rgba(255, 152, 0, 0.16);
+    }
+
+    .ga-card.is-adversario .ocr-card-title,
+    .ga-card.is-adversario .ocr-icon,
+    .ga-card.is-adversario .ocr-status,
+    .ga-card.is-adversario .ga-zone-btn {
+      color: var(--opp);
+      border-color: rgba(255, 152, 0, 0.45);
+    }
+
+    .ga-card.is-adversario .tactical-mini-result {
+      color: #ffd699;
+      border-top-color: rgba(255, 152, 0, 0.35);
+    }
+
+    .ga-card.is-adversario .ga-card-footer {
+      border-top-color: rgba(255, 152, 0, 0.25);
+    }
+
+    .ga-card.is-adversario .ga-assist-row {
+      color: var(--opp-dim);
+    }
+
+    .ga-card.is-adversario .ga-toggle-btn {
+      color: var(--opp-dim);
+      border-color: rgba(255, 152, 0, 0.4);
+    }
+
+    .ga-card.is-adversario .ga-toggle-btn.active {
+      background-color: var(--opp);
+      border-color: var(--opp);
+      color: #000000;
+    }
+
+    .ga-card.is-adversario .ga-zone-pill {
+      border-color: var(--opp);
+      background-color: rgba(255, 152, 0, 0.18);
+      color: #ffd699;
+    }
+
+    .ga-card.is-adversario .card-circle-btn.btn-clear-card {
+      border-color: rgba(255, 152, 0, 0.55);
+      color: var(--opp);
+    }
+
     .ga-card-footer {
       width: 100%;
       margin-top: 8px;
@@ -1047,7 +1161,7 @@
         <!-- Bloco 1: MEU TIME (Dropdown persistente no localStorage) -->
         <div class="ocr-card" data-slot="meuTime" role="button" tabindex="0">
           <div class="ocr-card-header">
-            <div class="ocr-card-title">MEU TIME</div>
+            <div class="ocr-card-title">MEU TIME<div class="card-corner-actions" data-no-upload="true"><button type="button" class="card-circle-btn btn-clear-card" data-clear-slot="meuTime" title="Limpar bloco">×</button></div></div>
             <div class="team-select-wrap" data-no-upload="true">
               <select id="select-meuTime" class="team-select" aria-label="Selecionar meu time"></select>
               <input
@@ -1071,7 +1185,7 @@
         <!-- Bloco 2: ADVERSÁRIO (Dropdown inicia sempre vazio) -->
         <div class="ocr-card" data-slot="adversario" role="button" tabindex="0">
           <div class="ocr-card-header">
-            <div class="ocr-card-title">ADVERSÁRIO</div>
+            <div class="ocr-card-title">ADVERSÁRIO<div class="card-corner-actions" data-no-upload="true"><button type="button" class="card-circle-btn btn-clear-card" data-clear-slot="adversario" title="Limpar bloco">×</button></div></div>
             <div class="team-select-wrap adv-dropdown" id="adv-dropdown" data-no-upload="true">
               <button type="button" id="adv-trigger" class="team-select adv-trigger is-empty">
                 <span id="adv-trigger-text" class="adv-trigger-text">Selecione...</span>
@@ -1101,7 +1215,7 @@
         <!-- Bloco 3: 1º TEMPO -->
         <div class="ocr-card" data-slot="primeiroTempo" role="button" tabindex="0">
           <div class="ocr-card-header">
-            <div class="ocr-card-title">1º TEMPO</div>
+            <div class="ocr-card-title">1º TEMPO<div class="card-corner-actions" data-no-upload="true"><button type="button" class="card-circle-btn btn-clear-card" data-clear-slot="primeiroTempo" title="Limpar bloco">×</button></div></div>
           </div>
           <div class="ocr-card-body">
             <div class="ocr-icon">+</div>
@@ -1114,7 +1228,7 @@
         <!-- Bloco 4: FIM DA PARTIDA -->
         <div class="ocr-card" data-slot="fimPartida" role="button" tabindex="0">
           <div class="ocr-card-header">
-            <div class="ocr-card-title">FIM DA PARTIDA</div>
+            <div class="ocr-card-title">FIM DA PARTIDA<div class="card-corner-actions" data-no-upload="true"><button type="button" class="card-circle-btn btn-clear-card" data-clear-slot="fimPartida" title="Limpar bloco">×</button></div></div>
           </div>
           <div class="ocr-card-body">
             <div class="ocr-icon">+</div>
@@ -1362,6 +1476,7 @@
         hasPhoto: false,
         statusText: "Subir print",
         processing: false,
+        isAdversario: false,
         minuto: null,
         acrescimo: 0,
         tempo: "1T",
@@ -1936,14 +2051,18 @@
       if (filledGoals.length > 0) {
         const secGoals = document.createElement("div");
         secGoals.className = "review-section";
-        secGoals.innerHTML = `<div class="review-title">G/A — ${getSelectedMeuTime()} (${filledGoals.length})</div>`;
+        secGoals.innerHTML = `<div class="review-title">G/A — Gols da Partida (${filledGoals.length})</div>`;
 
         goalsState.forEach((g, idx) => {
           if (!isGoalFilled(g)) return;
 
+          const teamTag = g.isAdversario
+            ? (getSelectedAdversario() || "Adversário")
+            : getSelectedMeuTime();
+
           const subTitle = document.createElement("div");
-          subTitle.style.cssText = "font-size:0.7rem;font-weight:700;color:var(--accent);margin-top:4px;";
-          subTitle.textContent = `${idx + 1}º GOL • ${g.temAssistencia ? `Zonas ${g.zonaAssistencia ?? "?"}-${g.zonaGol ?? "?"}` : `Zona ${g.zonaGol ?? "?"}`}`;
+          subTitle.style.cssText = `font-size:0.7rem;font-weight:700;color:${g.isAdversario ? "var(--opp)" : "var(--accent)"};margin-top:4px;`;
+          subTitle.textContent = `${idx + 1}º GOL (${teamTag}) • ${g.temAssistencia ? `Zonas ${g.zonaAssistencia ?? "?"}-${g.zonaGol ?? "?"}` : `Zona ${g.zonaGol ?? "?"}`}`;
           secGoals.appendChild(subTitle);
 
           const row1 = document.createElement("div");
@@ -2281,6 +2400,35 @@
       });
     });
 
+    function clearSingleSlot(slot) {
+      extractionState[slot] = null;
+      const card = document.querySelector(`.ocr-card[data-slot="${slot}"]`);
+      if (!card) return;
+      const statusEl = document.getElementById(`status-${slot}`);
+      const iconEl = card.querySelector(".ocr-icon");
+      card.classList.remove("done", "processing");
+      iconEl.textContent = "+";
+      statusEl.textContent = "Subir print";
+
+      const miniEl = document.getElementById(`tactical-${slot}`);
+      if (miniEl) {
+        miniEl.innerHTML = "";
+        miniEl.classList.remove("visible");
+      }
+
+      const inputEl = document.getElementById(`input-${slot}`);
+      if (inputEl) inputEl.value = "";
+
+      updatePreviewAndButton();
+      showToast(`${SLOT_LABELS[slot]} limpo.`);
+    }
+
+    document.querySelectorAll("[data-clear-slot]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        clearSingleSlot(btn.dataset.clearSlot);
+      });
+    });
     function resetExtractionForm() {
       Object.keys(extractionState).forEach((slot) => {
         extractionState[slot] = null;
@@ -2379,6 +2527,8 @@
           .filter(isGoalFilled)
           .map((g, idx) => ({
             ordem: idx + 1,
+            time: g.isAdversario ? "adversario" : "meuTime",
+            equipeNome: g.isAdversario ? (adversarioNome || "Adversário") : meuTimeNome,
             minuto: g.minuto,
             acrescimo: g.acrescimo || 0,
             minutoTexto: formatGoalMinute(g, true) || null,
@@ -2599,7 +2749,7 @@
       return 1 - dp[m][n] / Math.max(m, n);
     }
 
-    function matchKnownPlayer(rawName) {
+    function matchKnownPlayer(rawName, isAdversario = false) {
       const cleaned = (rawName || "")
         .replace(/assist[eê]ncia\s*:?/i, "")
         .replace(/^\s*\d+\s*/, "")
@@ -2607,7 +2757,7 @@
         .replace(/\s+/g, " ")
         .trim();
 
-      if (!cleaned) return "";
+      if (!cleaned || isAdversario) return cleaned;
 
       const normInput = normalizeText(cleaned);
       const compactInput = normInput.replace(/\s+/g, "");
@@ -2745,7 +2895,7 @@
         await worker.setParameters({ tessedit_char_whitelist: "", tessedit_pageseg_mode: "7" });
         const cropMarc = cropRoiToDataUrl(img, GOAL_ROIS.marcador, { scale: 2.8, padding: 10, invert: true, contrast: 210 });
         const resMarc = await worker.recognize(cropMarc);
-        const marcador = matchKnownPlayer(resMarc?.data?.text);
+        const marcador = matchKnownPlayer(resMarc?.data?.text, goal.isAdversario);
 
         // 3. Assistente (somente se a barra rosa existir no print)
         let assistente = "";
@@ -2754,7 +2904,7 @@
           renderGoalsGrid();
           const cropAss = cropRoiToDataUrl(img, GOAL_ROIS.assistencia, { scale: 2.6, padding: 8, invert: false, contrast: 190 });
           const resAss = await worker.recognize(cropAss);
-          assistente = matchKnownPlayer(resAss?.data?.text);
+          assistente = matchKnownPlayer(resAss?.data?.text, goal.isAdversario);
         }
 
         goal.hasPhoto = true;
@@ -2870,8 +3020,10 @@
 
       goalsState.forEach((g, idx) => {
         const card = document.createElement("div");
-        card.className = "ga-card" + (g.processing ? " processing" : g.hasPhoto ? " done" : "");
-
+        card.className =
+          "ga-card" +
+          (g.processing ? " processing" : g.hasPhoto ? " done" : "") +
+          (g.isAdversario ? " is-adversario" : "");
         const fileInput = document.createElement("input");
         fileInput.type = "file";
         fileInput.accept = "image/*";
@@ -2897,7 +3049,13 @@
 
         card.innerHTML = `
           <div class="ocr-card-header">
-            <div class="ocr-card-title">${idx + 1}º GOL</div>
+            <div class="ocr-card-title">
+              ${idx + 1}º GOL
+              <div class="card-corner-actions" data-no-upload="true">
+                <button type="button" class="card-circle-btn btn-adv-toggle ${g.isAdversario ? "active" : ""}" title="Marcar como gol do adversário">A</button>
+                <button type="button" class="card-circle-btn btn-clear-card" title="Limpar este gol">×</button>
+              </div>
+            </div>
           </div>
           <div class="ocr-card-body">
             <div class="ocr-icon">${g.processing ? "⋯" : g.hasPhoto ? "✓" : "+"}</div>
@@ -2919,6 +3077,22 @@
         card.appendChild(fileInput);
 
         card.addEventListener("click", () => fileInput.click());
+
+        const cornerActions = card.querySelector(".card-corner-actions");
+        cornerActions.addEventListener("click", (e) => e.stopPropagation());
+
+        cornerActions.querySelector(".btn-adv-toggle").addEventListener("click", () => {
+          g.isAdversario = !g.isAdversario;
+          renderGoalsGrid();
+          updatePreviewAndButton();
+        });
+
+        cornerActions.querySelector(".btn-clear-card").addEventListener("click", () => {
+          goalsState[idx] = createEmptyGoal();
+          renderGoalsGrid();
+          updatePreviewAndButton();
+          showToast(`${idx + 1}º GOL limpo.`);
+        });
 
         const footer = card.querySelector(".ga-card-footer");
         footer.addEventListener("click", (e) => e.stopPropagation());
