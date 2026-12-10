@@ -195,6 +195,142 @@
       cursor: text;
       display: none;
     }
+    /* Barra de Rodada acima dos blocos */
+    .rodada-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-top: -6px;
+    }
+
+    .rodada-label {
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+    }
+
+    .rodada-select {
+      background-color: var(--bg-input);
+      color: var(--accent);
+      border: 1.5px solid var(--accent);
+      border-radius: 8px;
+      padding: 5px 12px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      outline: none;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .rodada-select option {
+      background-color: #050d0c;
+      color: var(--accent);
+    }
+
+    /* Dropdown pesquisável do ADVERSÁRIO */
+    .ocr-card.menu-open {
+      z-index: 30;
+    }
+
+    .adv-dropdown {
+      position: relative;
+      width: 100%;
+    }
+
+    .adv-trigger {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      text-align: left;
+    }
+
+    .adv-trigger.is-empty {
+      color: var(--accent-dim);
+    }
+
+    .adv-trigger-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+      text-align: center;
+    }
+
+    .adv-arrow {
+      font-size: 0.72rem;
+      opacity: 0.85;
+    }
+
+    .adv-menu {
+      display: none;
+      flex-direction: column;
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      right: 0;
+      background-color: #040b0a;
+      border: 1.5px solid var(--accent);
+      border-radius: 8px;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.85);
+      z-index: 60;
+      overflow: hidden;
+    }
+
+    .adv-dropdown.open .adv-menu {
+      display: flex;
+    }
+
+    .adv-search-input {
+      width: 100%;
+      background-color: #091a17;
+      color: var(--accent);
+      border: none;
+      border-bottom: 1px solid rgba(0, 229, 195, 0.4);
+      padding: 8px 10px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      outline: none;
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    .adv-search-input::placeholder {
+      color: var(--accent-dim);
+      opacity: 0.9;
+    }
+
+    .adv-options-list {
+      max-height: 155px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .adv-option {
+      background: transparent;
+      border: none;
+      color: var(--accent);
+      padding: 7px 10px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      text-align: center;
+      cursor: pointer;
+      border-bottom: 1px solid rgba(0, 229, 195, 0.1);
+    }
+
+    .adv-option:hover,
+    .adv-option:focus {
+      background-color: var(--accent-soft);
+      outline: none;
+    }
+
+    .adv-option.custom-use {
+      color: #b4fff2;
+      font-style: italic;
+    }
 
     .team-custom-input.visible {
       display: block;
@@ -464,6 +600,10 @@
         <span id="db-status" class="connection-pill">Firestore: conectando...</span>
       </header>
 
+      <div class="rodada-bar">
+        <label for="select-rodada" class="rodada-label">RODADA</label>
+        <select id="select-rodada" class="rodada-select" aria-label="Selecionar rodada"></select>
+      </div>
       <div class="extraction-grid">
         <!-- Bloco 1: MEU TIME (Dropdown persistente no localStorage) -->
         <div class="ocr-card" data-slot="meuTime" role="button" tabindex="0">
@@ -493,17 +633,22 @@
         <div class="ocr-card" data-slot="adversario" role="button" tabindex="0">
           <div class="ocr-card-header">
             <div class="ocr-card-title">ADVERSÁRIO</div>
-            <div class="team-select-wrap" data-no-upload="true">
-              <select id="select-adversario" class="team-select" aria-label="Selecionar adversário"></select>
-              <input
-                type="text"
-                id="custom-adversario"
-                class="team-custom-input"
-                placeholder="Nome do adversário..."
-                autocomplete="off"
-              />
+            <div class="team-select-wrap adv-dropdown" id="adv-dropdown" data-no-upload="true">
+              <button type="button" id="adv-trigger" class="team-select adv-trigger is-empty">
+                <span id="adv-trigger-text" class="adv-trigger-text">Pesquisar...</span>
+                <span class="adv-arrow">▾</span>
+              </button>
+              <div id="adv-menu" class="adv-menu">
+                <input
+                  type="text"
+                  id="adv-search-input"
+                  class="adv-search-input"
+                  placeholder="Pesquisar..."
+                  autocomplete="off"
+                />
+                <div id="adv-options-list" class="adv-options-list"></div>
+              </div>
             </div>
-          </div>
 
           <div class="ocr-card-body">
             <div class="ocr-icon">+</div>
@@ -651,6 +796,7 @@
     ];
 
     const STORAGE_KEY_MEU_TIME = "efootball_meu_time_fixo_v1";
+    const STORAGE_KEY_RODADA = "efootball_rodada_atual_v1";
 
     /* Proporções calibradas a partir do extrator.py (referência 2400x1080) */
     const TACTICAL_ROIS = {
@@ -715,15 +861,133 @@
     let currentScreen = "inicio";
 
     /* -----------------------------------------------------------------------
-       [8.3] DROPDOWNS DOS TIMES (MEU TIME PERSISTENTE / ADVERSÁRIO VAZIO)
+       [8.3] RODADAS (1º–38º) E DROPDOWNS DOS TIMES
        ----------------------------------------------------------------------- */
+    const selectRodada = document.getElementById("select-rodada");
     const selectMeuTime = document.getElementById("select-meuTime");
     const customMeuTime = document.getElementById("custom-meuTime");
-    const selectAdversario = document.getElementById("select-adversario");
-    const customAdversario = document.getElementById("custom-adversario");
+
+    const advDropdown = document.getElementById("adv-dropdown");
+    const advCard = document.querySelector('.ocr-card[data-slot="adversario"]');
+    const advTrigger = document.getElementById("adv-trigger");
+    const advTriggerText = document.getElementById("adv-trigger-text");
+    const advSearchInput = document.getElementById("adv-search-input");
+    const advOptionsList = document.getElementById("adv-options-list");
+
+    let selectedAdversario = "";
+
+    function populateRodadaSelect() {
+      selectRodada.innerHTML = "";
+      for (let i = 1; i <= 38; i++) {
+        const opt = document.createElement("option");
+        opt.value = String(i);
+        opt.textContent = `${i}º`;
+        selectRodada.appendChild(opt);
+      }
+      const savedRodada = parseInt(localStorage.getItem(STORAGE_KEY_RODADA) || "1", 10);
+      const validRodada = savedRodada >= 1 && savedRodada <= 38 ? savedRodada : 1;
+      selectRodada.value = String(validRodada);
+    }
+
+    function getSelectedRodada() {
+      return parseInt(selectRodada.value, 10) || 1;
+    }
+
+    function advanceRodada() {
+      const atual = getSelectedRodada();
+      const proxima = atual < 38 ? atual + 1 : 38;
+      selectRodada.value = String(proxima);
+      localStorage.setItem(STORAGE_KEY_RODADA, String(proxima));
+    }
+
+    selectRodada.addEventListener("change", () => {
+      localStorage.setItem(STORAGE_KEY_RODADA, selectRodada.value);
+    });
+
+    function openAdversarioMenu() {
+      advDropdown.classList.add("open");
+      advCard.classList.add("menu-open");
+      advSearchInput.value = "";
+      renderAdversarioOptions("");
+      setTimeout(() => advSearchInput.focus(), 10);
+    }
+
+    function closeAdversarioMenu() {
+      advDropdown.classList.remove("open");
+      advCard.classList.remove("menu-open");
+    }
+
+    function setSelectedAdversario(nome) {
+      selectedAdversario = (nome || "").trim();
+      if (selectedAdversario) {
+        advTriggerText.textContent = selectedAdversario;
+        advTrigger.classList.remove("is-empty");
+      } else {
+        advTriggerText.textContent = "Pesquisar...";
+        advTrigger.classList.add("is-empty");
+      }
+      closeAdversarioMenu();
+      updatePreviewAndButton();
+    }
+
+    function renderAdversarioOptions(filtro) {
+      const termo = (filtro || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .trim();
+
+      advOptionsList.innerHTML = "";
+
+      const filtrados = CLUBES_LISTA.filter((clube) => {
+        const norm = clube
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .toLowerCase();
+        return !termo || norm.includes(termo);
+      });
+
+      filtrados.forEach((clube) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "adv-option";
+        btn.textContent = clube;
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          setSelectedAdversario(clube);
+        });
+        advOptionsList.appendChild(btn);
+      });
+
+      // Se digitar um time fora da lista, permite usar o texto digitado
+      const textoLimpo = (filtro || "").trim();
+      const existeExato = filtrados.some(
+        (c) => c.toLowerCase() === textoLimpo.toLowerCase()
+      );
+      if (textoLimpo && !existeExato) {
+        const btnCustom = document.createElement("button");
+        btnCustom.type = "button";
+        btnCustom.className = "adv-option custom-use";
+        btnCustom.textContent = `Usar "${textoLimpo}"`;
+        btnCustom.addEventListener("click", (e) => {
+          e.stopPropagation();
+          setSelectedAdversario(textoLimpo);
+        });
+        advOptionsList.appendChild(btnCustom);
+      }
+    }
+
+    function resetAdversarioSelect() {
+      selectedAdversario = "";
+      advTriggerText.textContent = "Pesquisar...";
+      advTrigger.classList.add("is-empty");
+      advSearchInput.value = "";
+      closeAdversarioMenu();
+    }
 
     function populateTeamSelects() {
-      // MEU TIME: opções + opção "Outro (digitar)"
+      populateRodadaSelect();
+
       selectMeuTime.innerHTML = "";
       CLUBES_LISTA.forEach((clube) => {
         const opt = document.createElement("option");
@@ -736,7 +1000,6 @@
       optOutroMeu.textContent = "Outro (digitar)...";
       selectMeuTime.appendChild(optOutroMeu);
 
-      // Restaura o time fixo salvo anteriormente (padrão inicial: Cruzeiro)
       const savedMeuTime = localStorage.getItem(STORAGE_KEY_MEU_TIME) || "Cruzeiro";
       if (CLUBES_LISTA.includes(savedMeuTime)) {
         selectMeuTime.value = savedMeuTime;
@@ -747,32 +1010,7 @@
         customMeuTime.classList.add("visible");
       }
 
-      // ADVERSÁRIO: sempre começa vazio
       resetAdversarioSelect();
-    }
-
-    function resetAdversarioSelect() {
-      selectAdversario.innerHTML = "";
-      const placeholder = document.createElement("option");
-      placeholder.value = "";
-      placeholder.textContent = "Selecionar adversário...";
-      selectAdversario.appendChild(placeholder);
-
-      CLUBES_LISTA.forEach((clube) => {
-        const opt = document.createElement("option");
-        opt.value = clube;
-        opt.textContent = clube;
-        selectAdversario.appendChild(opt);
-      });
-
-      const optOutroAdv = document.createElement("option");
-      optOutroAdv.value = "__OUTRO__";
-      optOutroAdv.textContent = "Outro (digitar)...";
-      selectAdversario.appendChild(optOutroAdv);
-
-      selectAdversario.value = "";
-      customAdversario.value = "";
-      customAdversario.classList.remove("visible");
     }
 
     function getSelectedMeuTime() {
@@ -783,13 +1021,9 @@
     }
 
     function getSelectedAdversario() {
-      if (selectAdversario.value === "__OUTRO__") {
-        return customAdversario.value.trim();
-      }
-      return selectAdversario.value;
+      return selectedAdversario;
     }
 
-    // Salva automaticamente qualquer alteração em MEU TIME no localStorage
     selectMeuTime.addEventListener("change", () => {
       if (selectMeuTime.value === "__OUTRO__") {
         customMeuTime.classList.add("visible");
@@ -803,33 +1037,43 @@
 
     customMeuTime.addEventListener("input", () => {
       const val = customMeuTime.value.trim();
-      if (val) {
-        localStorage.setItem(STORAGE_KEY_MEU_TIME, val);
-      }
+      if (val) localStorage.setItem(STORAGE_KEY_MEU_TIME, val);
       updatePreviewAndButton();
     });
 
-    // Controle do ADVERSÁRIO (não persiste entre sessões; sempre volta vazio)
-    selectAdversario.addEventListener("change", () => {
-      if (selectAdversario.value === "__OUTRO__") {
-        customAdversario.classList.add("visible");
-        customAdversario.focus();
+    advTrigger.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (advDropdown.classList.contains("open")) {
+        closeAdversarioMenu();
       } else {
-        customAdversario.classList.remove("visible");
+        openAdversarioMenu();
       }
-      updatePreviewAndButton();
     });
 
-    customAdversario.addEventListener("input", () => {
-      updatePreviewAndButton();
+    advSearchInput.addEventListener("input", () => {
+      renderAdversarioOptions(advSearchInput.value);
     });
 
-    // Impede que clicar nos dropdowns/inputs abra o seletor de print do card
+    advSearchInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        const firstOpt = advOptionsList.querySelector(".adv-option");
+        if (firstOpt) firstOpt.click();
+      } else if (e.key === "Escape") {
+        closeAdversarioMenu();
+      }
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!advDropdown.contains(e.target)) {
+        closeAdversarioMenu();
+      }
+    });
+
     document.querySelectorAll('[data-no-upload="true"]').forEach((wrap) => {
       wrap.addEventListener("click", (e) => e.stopPropagation());
       wrap.addEventListener("keydown", (e) => e.stopPropagation());
     });
-
     /* -----------------------------------------------------------------------
        [8.4] INICIALIZAÇÃO DO FIREBASE (FIRESTORE OFFLINE + ANALYTICS SEGURO)
        ----------------------------------------------------------------------- */
@@ -1264,7 +1508,7 @@
       const adversarioNome = getSelectedAdversario();
       if (extractionState.adversario && !adversarioNome) {
         showToast("Selecione o nome do adversário antes de salvar.");
-        selectAdversario.focus();
+        openAdversarioMenu();
         return;
       }
 
@@ -1280,6 +1524,7 @@
           id: docId,
           criadoEm: serverTimestamp(),
           dataLocal: now.toLocaleString("pt-BR"),
+          rodada: getSelectedRodada(),
           meuTime: {
             nome: meuTimeNome,
             taticaInicial: extractionState.meuTime
@@ -1297,6 +1542,7 @@
         await setDoc(doc(db, "partidas", docId), payload);
         showToast("Partida salva (sem imagens).");
         resetExtractionForm();
+        advanceRodada();
       } catch (err) {
         console.error("Erro ao salvar partida:", err);
         showToast("Erro ao salvar no Firestore.");
@@ -1349,7 +1595,7 @@
             item.className = "match-item";
             item.innerHTML = `
               <div class="match-item-top">
-                <span>${meuNome} ${placarStr} ${advNome}</span>
+                <span>${data.rodada ? `${data.rodada}º • ` : ""}${meuNome} ${placarStr} ${advNome}</span>
                 <span>${data.dataLocal || ""}</span>
               </div>
               <div class="match-item-meta">
