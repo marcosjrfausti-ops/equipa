@@ -1331,8 +1331,10 @@
       assistencia: { x: 0.354, y: 0.898, w: 0.350, h: 0.058 }
     };
 
-    /* Nomes do elenco para corrigir pequenas falhas da fonte estilizada no OCR */
+    /* Nomes do elenco para corrigir falhas da fonte estilizada no OCR + autocompletar */
     const ELENCO_CONHECIDO = [
+      "Kylian Mbappé",
+      "Jude Bellingham",
       "Bradley Barcola",
       "Lionel Messi",
       "Steven Gerrard",
@@ -1361,6 +1363,7 @@
         statusText: "Subir print",
         processing: false,
         minuto: null,
+        acrescimo: 0,
         tempo: "1T",
         marcador: "",
         temAssistencia: false,
@@ -1369,7 +1372,6 @@
         zonaGol: null
       };
     }
-
     let goalsState = [createEmptyGoal(), createEmptyGoal()];
 
     function isGoalFilled(g) {
@@ -1947,15 +1949,18 @@
           const row1 = document.createElement("div");
           row1.className = "review-goal-grid";
 
+          ensureElencoDatalist();
+
           const inpMin = document.createElement("input");
-          inpMin.type = "number";
+          inpMin.type = "text";
           inpMin.className = "review-input";
-          inpMin.placeholder = "Min";
-          inpMin.value = g.minuto === null ? "" : String(g.minuto);
+          inpMin.placeholder = "41 / 45+2";
+          inpMin.value = formatGoalMinute(g, false);
           inpMin.addEventListener("input", () => {
-            const v = inpMin.value === "" ? null : parseInt(inpMin.value, 10);
-            g.minuto = Number.isNaN(v) ? null : v;
-            if (g.minuto !== null) g.tempo = g.minuto > 45 ? "2T" : "1T";
+            const parsed = parseManualMinute(inpMin.value, g.tempo);
+            g.minuto = parsed.minuto;
+            g.acrescimo = parsed.acrescimo;
+            g.tempo = parsed.tempo;
             selTempo.value = g.tempo;
             renderGoalsGrid();
           });
@@ -1971,6 +1976,7 @@
 
           const inpMarc = document.createElement("input");
           inpMarc.type = "text";
+          inpMarc.setAttribute("list", "elenco-datalist");
           inpMarc.className = "review-input";
           inpMarc.placeholder = "Marcador";
           inpMarc.value = g.marcador || "";
@@ -1987,6 +1993,7 @@
           if (g.temAssistencia) {
             const inpAssist = document.createElement("input");
             inpAssist.type = "text";
+            inpAssist.setAttribute("list", "elenco-datalist");
             inpAssist.className = "review-input";
             inpAssist.placeholder = "Assistência (nome do jogador)";
             inpAssist.value = g.assistente || "";
@@ -2373,6 +2380,8 @@
           .map((g, idx) => ({
             ordem: idx + 1,
             minuto: g.minuto,
+            acrescimo: g.acrescimo || 0,
+            minutoTexto: formatGoalMinute(g, true) || null,
             tempo: g.tempo || (g.minuto !== null && g.minuto > 45 ? "2T" : "1T"),
             marcador: g.marcador || null,
             temAssistencia: Boolean(g.temAssistencia),
@@ -2561,6 +2570,35 @@
       return pinkPixels / total > 0.25;
     }
 
+    function ensureElencoDatalist() {
+      if (document.getElementById("elenco-datalist")) return;
+      const dl = document.createElement("datalist");
+      dl.id = "elenco-datalist";
+      ELENCO_CONHECIDO.forEach((nome) => {
+        const opt = document.createElement("option");
+        opt.value = nome;
+        dl.appendChild(opt);
+      });
+      document.body.appendChild(dl);
+    }
+
+    function levenshteinSimilarity(a, b) {
+      if (!a || !b) return 0;
+      if (a === b) return 1;
+      const m = a.length;
+      const n = b.length;
+      const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+      for (let i = 0; i <= m; i++) dp[i][0] = i;
+      for (let j = 0; j <= n; j++) dp[0][j] = j;
+      for (let i = 1; i <= m; i++) {
+        for (let j = 1; j <= n; j++) {
+          const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+          dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+        }
+      }
+      return 1 - dp[m][n] / Math.max(m, n);
+    }
+
     function matchKnownPlayer(rawName) {
       const cleaned = (rawName || "")
         .replace(/assist[eê]ncia\s*:?/i, "")
@@ -2572,6 +2610,7 @@
       if (!cleaned) return "";
 
       const normInput = normalizeText(cleaned);
+      const compactInput = normInput.replace(/\s+/g, "");
       const inputTokens = normInput.split(" ").filter((t) => t.length >= 3);
 
       let bestName = cleaned;
@@ -2579,20 +2618,102 @@
 
       for (const known of ELENCO_CONHECIDO) {
         const normKnown = normalizeText(known);
-        if (normKnown === normInput) return known;
+        const compactKnown = normKnown.replace(/\s+/g, "");
+        if (compactKnown === compactInput) return known;
 
-        const knownTokens = normKnown.split(" ");
-        let hits = 0;
-        for (const t of inputTokens) {
-          if (knownTokens.some((kt) => kt.includes(t) || t.includes(kt))) hits++;
+        const knownTokens = normKnown.split(" ").filter((t) => t.length >= 3);
+        const surname = knownTokens[knownTokens.length - 1] || normKnown;
+
+        // 1. Similaridade do nome completo (resolve "KgltnMbappé" sem espaço)
+        let score = levenshteinSimilarity(compactInput, compactKnown);
+
+        // 2. Se o sobrenome exato aparece dentro da string (ex: "mbappe" em "kgltnmbappe")
+        if (surname.length >= 5 && compactInput.includes(surname)) {
+          score = Math.max(score, 0.92);
         }
-        const score = hits / Math.max(knownTokens.length, 1);
-        if (score > bestScore && score >= 0.5) {
+
+        // 3. Similaridade por palavra (resolve "Jude rellinsham" -> "Jude Bellingham")
+        let tokenSum = 0;
+        for (const kt of knownTokens) {
+          let bestTok = 0;
+          for (const it of inputTokens) {
+            bestTok = Math.max(bestTok, levenshteinSimilarity(it, kt));
+          }
+          tokenSum += bestTok;
+        }
+        const tokenAvg = tokenSum / Math.max(knownTokens.length, 1);
+        score = Math.max(score, tokenAvg);
+
+        if (score > bestScore && score >= 0.62) {
           bestScore = score;
           bestName = known;
         }
       }
       return bestName;
+    }
+
+    function parseOcrMinute(rawText) {
+      const txt = (rawText || "").replace(/\s+/g, "");
+
+      // Acréscimo (ex: 45+2' ou 90+3') — não soma no minuto base para não confundir 1T com 2T
+      const extraMatch = txt.match(/(\d{1,2})\+(\d{1,2})/);
+      if (extraMatch) {
+        const base = parseInt(extraMatch[1], 10);
+        const extra = parseInt(extraMatch[2], 10);
+        return {
+          minuto: base,
+          acrescimo: extra,
+          tempo: base <= 45 ? "1T" : "2T"
+        };
+      }
+
+      // Tempo normal: aplica regra -1 (ex: 41:15 exibido como 42' -> 41')
+      // Define 1T/2T ANTES de subtrair 1 (assim 46' -> 45' do 2T, e 45' -> 44' do 1T)
+      const numMatch = txt.match(/\d{1,2}/);
+      if (numMatch) {
+        const rawMin = parseInt(numMatch[0], 10);
+        return {
+          minuto: Math.max(0, rawMin - 1),
+          acrescimo: 0,
+          tempo: rawMin <= 45 ? "1T" : "2T"
+        };
+      }
+
+      return { minuto: null, acrescimo: 0, tempo: "1T" };
+    }
+
+    function parseManualMinute(rawText, currentTempo = "1T") {
+      const txt = (rawText || "").replace(/\s+/g, "");
+      if (!txt) return { minuto: null, acrescimo: 0, tempo: currentTempo };
+
+      const extraMatch = txt.match(/(\d{1,2})\+(\d{1,2})/);
+      if (extraMatch) {
+        const base = parseInt(extraMatch[1], 10);
+        const extra = parseInt(extraMatch[2], 10);
+        return {
+          minuto: base,
+          acrescimo: extra,
+          tempo: base <= 45 ? "1T" : "2T"
+        };
+      }
+
+      const numMatch = txt.match(/\d{1,2}/);
+      if (numMatch) {
+        const val = parseInt(numMatch[0], 10);
+        return {
+          minuto: val,
+          acrescimo: 0,
+          tempo: val > 45 ? "2T" : currentTempo === "2T" && val === 45 ? "2T" : "1T"
+        };
+      }
+
+      return { minuto: null, acrescimo: 0, tempo: currentTempo };
+    }
+
+    function formatGoalMinute(g, withPrime = true) {
+      if (g.minuto === null || g.minuto === undefined) return "";
+      const base = g.acrescimo > 0 ? `${g.minuto}+${g.acrescimo}` : `${g.minuto}`;
+      return withPrime ? `${base}'` : base;
     }
 
     async function extractGoalFromImage(goalIdx, file) {
@@ -2610,14 +2731,13 @@
         const img = await loadImageElement(tempUrl);
         const temBarraRosa = detectPinkAssistBar(img);
 
-        // 1. Minuto (barra amarela à direita)
+        // 1. Minuto (barra amarela à direita — suporta 42'->41' e acréscimos 45+2')
         goal.statusText = "Lendo minuto...";
         renderGoalsGrid();
         await worker.setParameters({ tessedit_char_whitelist: "0123456789+'", tessedit_pageseg_mode: "7" });
         const cropMin = cropRoiToDataUrl(img, GOAL_ROIS.minuto, { scale: 2.5, padding: 8, invert: false, contrast: 190 });
         const resMin = await worker.recognize(cropMin);
-        const minMatch = (resMin?.data?.text || "").match(/\d+/);
-        const minuto = minMatch ? parseInt(minMatch[0], 10) : null;
+        const minInfo = parseOcrMinute(resMin?.data?.text);
 
         // 2. Marcador (barra azul — texto amarelo claro sobre azul escuro)
         goal.statusText = "Lendo marcador...";
@@ -2638,8 +2758,9 @@
         }
 
         goal.hasPhoto = true;
-        goal.minuto = minuto;
-        goal.tempo = minuto !== null && minuto > 45 ? "2T" : "1T";
+        goal.minuto = minInfo.minuto;
+        goal.acrescimo = minInfo.acrescimo;
+        goal.tempo = minInfo.tempo;
         goal.marcador = marcador;
         goal.temAssistencia = temBarraRosa;
         goal.assistente = temBarraRosa ? assistente : "";
@@ -2762,8 +2883,9 @@
         });
 
         const resumoLines = [];
-        if (g.marcador || g.minuto !== null) {
-          resumoLines.push(`<strong>${g.minuto !== null ? `${g.minuto}' ` : ""}${g.marcador || "Gol"}</strong>`);
+        const minLabel = formatGoalMinute(g, true);
+        if (g.marcador || minLabel) {
+          resumoLines.push(`<strong>${minLabel ? `${minLabel} ` : ""}${g.marcador || "Gol"}</strong>`);
         }
         if (g.temAssistencia && g.assistente) {
           resumoLines.push(`Assist: ${g.assistente}`);
