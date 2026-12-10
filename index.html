@@ -1546,17 +1546,34 @@
       return parseInt(digits, 10);
     }
 
-    async function recognizeNumberCell(worker, dataUrl) {
+    async function recognizeNumberCell(worker, dataUrl, isScore = false) {
       await worker.setParameters({ tessedit_pageseg_mode: "7" });
       let res = await worker.recognize(dataUrl);
       let val = parseScoutNumber(res?.data?.text);
 
-      // Resgate automático para dígito isolado (0, 1, 5...) se PSM 7 retornar vazio
+      if (val === null) {
+        await worker.setParameters({ tessedit_pageseg_mode: "8" });
+        res = await worker.recognize(dataUrl);
+        val = parseScoutNumber(res?.data?.text);
+      }
+
       if (val === null) {
         await worker.setParameters({ tessedit_pageseg_mode: "10" });
         res = await worker.recognize(dataUrl);
         val = parseScoutNumber(res?.data?.text);
       }
+
+      // Resgate específico do placar: se o Tesseract leu "O/D" em vez de "0"
+      if (val === null && isScore) {
+        await worker.setParameters({ tessedit_char_whitelist: "", tessedit_pageseg_mode: "10" });
+        res = await worker.recognize(dataUrl);
+        const mapped = (res?.data?.text || "")
+          .replace(/[OoQqDd]/g, "0")
+          .replace(/[Il|]/g, "1");
+        val = parseScoutNumber(mapped);
+        await worker.setParameters({ tessedit_char_whitelist: "0123456789%", tessedit_pageseg_mode: "7" });
+      }
+
       return val;
     }
 
@@ -1590,12 +1607,12 @@
           tessedit_pageseg_mode: "7"
         });
 
-        // 3. Placar (texto preto no fundo amarelo — corta bordas escuras do quadrado)
+        // 3. Placar (texto preto no fundo amarelo — escala menor mantém o "0" no tamanho ideal do OCR)
         statusEl.textContent = "Lendo placar...";
-        const placarOpts = { scale: 3, insetX: 0.14, insetY: 0.10, padding: 10, invert: false, contrast: 200 };
-        const golsEsq = await recognizeNumberCell(worker, cropRoiToDataUrl(img, SCOUT_ROIS.placarEsq, placarOpts));
-        const golsDir = await recognizeNumberCell(worker, cropRoiToDataUrl(img, SCOUT_ROIS.placarDir, placarOpts));
-
+        const placarOpts = { scale: 1.2, insetX: 0.10, insetY: 0.10, padding: 18, invert: false, contrast: 180 };
+        const golsEsq = await recognizeNumberCell(worker, cropRoiToDataUrl(img, SCOUT_ROIS.placarEsq, placarOpts), true);
+        const golsDir = await recognizeNumberCell(worker, cropRoiToDataUrl(img, SCOUT_ROIS.placarDir, placarOpts), true);
+        
         // 4. 13 linhas da tabela (texto branco no fundo azul -> invertido suave p/ preto no branco)
         const statsEsq = {};
         const statsDir = {};
