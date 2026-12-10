@@ -731,6 +731,54 @@
       font-size: 0.74rem;
       color: var(--accent-dim);
     }
+    /* --- 2.1 Matriz de Posse vs. Verticalidade e Letalidade --- */
+    .matrix-legend {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px 12px;
+      font-size: 0.64rem;
+      font-weight: 700;
+      color: var(--accent-dim);
+    }
+
+    .matrix-legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .matrix-legend-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .matrix-wrap {
+      width: 100%;
+      background-color: var(--bg-input);
+      border: 1px solid rgba(0, 229, 195, 0.25);
+      border-radius: 10px;
+      padding: 8px 4px 4px;
+      overflow: hidden;
+    }
+
+    .matrix-svg {
+      width: 100%;
+      display: block;
+    }
+
+    .matrix-dot {
+      cursor: pointer;
+      transition: opacity 0.15s, stroke-width 0.15s;
+    }
+
+    .matrix-dot.selected {
+      stroke: #ffffff !important;
+      stroke-width: 2.5px !important;
+      opacity: 1 !important;
+    }
 
     .dash-layer-switch {
       display: grid;
@@ -1616,6 +1664,23 @@
 
         <div id="dash-sankey-inspector" class="dash-zone-inspector">
           Toque em um fluxo para inspecionar <strong>W(z<sub>a</sub> → z<sub>g</sub>)</strong> e <strong>ΔFaixa</strong>.
+        </div>
+      </div>
+      <!-- 2.1 Matriz de Posse vs. Verticalidade e Letalidade (Quadrantes) -->
+      <div id="dash-matrix-card" class="dash-card">
+        <div class="dash-card-head">
+          <div class="dash-card-title">Posse × Verticalidade &amp; Letalidade</div>
+          <div id="dash-matrix-legend" class="matrix-legend"></div>
+        </div>
+
+        <div id="dash-matrix-kpis" class="dash-kpi-strip"></div>
+
+        <div class="matrix-wrap">
+          <div id="dash-matrix-canvas"></div>
+        </div>
+
+        <div id="dash-matrix-inspector" class="dash-zone-inspector">
+          Toque em qualquer partida (bolha) para inspecionar <strong>IV</strong>, <strong>TCL</strong>, <strong>Posse</strong> e o diagnóstico do quadrante.
         </div>
       </div>
       <div id="match-list" class="match-list">
@@ -2974,6 +3039,7 @@
           syncRodadaWithDatabase(snapshot);
           renderSpatialHeatmap(snapshot);
           renderSpatialSankey(snapshot);
+          renderPossessionMatrix(snapshot);
 
           const listEl = document.getElementById("match-list");
           const counterEl = document.getElementById("dash-counter");
@@ -4042,6 +4108,204 @@
           <div class="dash-inspector-title">${titlePrefix} • ${routeTxt}</div>
           <div>• <strong>Peso W(z<sub>a</sub> → z<sub>g</sub>):</strong> ${targetFlow.weight} gol(s) (${pct}% do filtro)</div>
           <div>• <strong>Progressão Vertical:</strong> ${progTxt}</div>
+        `;
+      }
+    }
+    /* -----------------------------------------------------------------------
+       [8.13] DASHBOARD 2.1: MATRIZ DE POSSE vs. VERTICALIDADE E LETALIDADE
+       ----------------------------------------------------------------------- */
+    const dashMatrixLegend = document.getElementById("dash-matrix-legend");
+    const dashMatrixKpis = document.getElementById("dash-matrix-kpis");
+    const dashMatrixCanvas = document.getElementById("dash-matrix-canvas");
+    const dashMatrixInspector = document.getElementById("dash-matrix-inspector");
+
+    let selectedMatrixMatchId = null;
+
+    const STYLE_COLORS = {
+      "Posse de bola": "#00e5c3",
+      "Contra-ataque": "#ff9800",
+      "Contra-ataque rápido": "#ff4db8",
+      "Por fora": "#a78bfa",
+      "Passe longo": "#ffe838"
+    };
+
+    function getStyleColor(estilo) {
+      return STYLE_COLORS[estilo] || "#94a3b8";
+    }
+
+    function renderPossessionMatrix(snapshot) {
+      const matches = [];
+      if (snapshot) {
+        snapshot.forEach((docSnap) => {
+          const d = docSnap.data();
+          const fim = d.scout?.fimPartida?.meuTime;
+          const advFim = d.scout?.fimPartida?.adversario;
+          if (!fim || !fim.stats) return;
+
+          const passesCertos = Number(fim.stats.passesCertos);
+          const chutes = Number(fim.stats.chutes);
+          const chutesNoGol = Number(fim.stats.chutesNoGol);
+          const posse = Number(fim.stats.posseBola);
+          const gols = Number(fim.gols);
+
+          if (!chutes || Number.isNaN(passesCertos) || Number.isNaN(gols)) return;
+
+          const iv = passesCertos / chutes;
+          const tcl = chutesNoGol > 0 ? (gols / chutesNoGol) * 100 : 0;
+          const estilo = d.meuTime?.taticaInicial?.estilo || "Outro";
+
+          matches.push({
+            id: docSnap.id,
+            rodada: d.rodada || "?",
+            adversario: d.adversario?.nome || "Adversário",
+            placar: `${gols} × ${advFim?.gols ?? "?"}`,
+            estilo,
+            posse: Number.isNaN(posse) ? 50 : posse,
+            iv,
+            tcl,
+            passesCertos,
+            chutes,
+            chutesNoGol,
+            gols
+          });
+        });
+      }
+
+      // Legenda de cores por Estilo de Jogo
+      const estilosUsados = Array.from(new Set(matches.map((m) => m.estilo)));
+      const legendList = estilosUsados.length ? estilosUsados : Object.keys(STYLE_COLORS).slice(0, 4);
+      dashMatrixLegend.innerHTML = legendList
+        .map(
+          (est) =>
+            `<span class="matrix-legend-item"><span class="matrix-legend-dot" style="background:${getStyleColor(est)}"></span>${est}</span>`
+        )
+        .join("");
+
+      if (matches.length === 0) {
+        dashMatrixKpis.innerHTML = `
+          <div class="dash-kpi-box"><div class="dash-kpi-val">—</div><div class="dash-kpi-lbl">IV Médio</div></div>
+          <div class="dash-kpi-box"><div class="dash-kpi-val">—</div><div class="dash-kpi-lbl">TCL Média</div></div>
+          <div class="dash-kpi-box"><div class="dash-kpi-val">—</div><div class="dash-kpi-lbl">Posse Média</div></div>
+        `;
+        dashMatrixCanvas.innerHTML = `<div class="sankey-empty">Salve o scout de <strong>FIM DA PARTIDA</strong> para plotar a matriz.</div>`;
+        dashMatrixInspector.innerHTML = `Nenhuma partida completa registrada nesta temporada ainda.`;
+        return;
+      }
+
+      const avgIV = matches.reduce((s, m) => s + m.iv, 0) / matches.length;
+      const avgTCL = matches.reduce((s, m) => s + m.tcl, 0) / matches.length;
+      const avgPosse = matches.reduce((s, m) => s + m.posse, 0) / matches.length;
+
+      dashMatrixKpis.innerHTML = `
+        <div class="dash-kpi-box">
+          <div class="dash-kpi-val">${avgIV.toFixed(1)}</div>
+          <div class="dash-kpi-lbl">IV Médio</div>
+        </div>
+        <div class="dash-kpi-box">
+          <div class="dash-kpi-val">${avgTCL.toFixed(0)}%</div>
+          <div class="dash-kpi-lbl">TCL Média</div>
+        </div>
+        <div class="dash-kpi-box">
+          <div class="dash-kpi-val">${avgPosse.toFixed(0)}%</div>
+          <div class="dash-kpi-lbl">Posse Média</div>
+        </div>
+      `;
+
+      // Escalas do gráfico SVG
+      const svgW = 320;
+      const svgH = 235;
+      const padL = 34;
+      const padR = 14;
+      const padT = 16;
+      const padB = 28;
+      const plotW = svgW - padL - padR;
+      const plotH = svgH - padT - padB;
+
+      const maxIV = Math.max(24, Math.ceil(Math.max(...matches.map((m) => m.iv)) * 1.15));
+      const maxTCL = 100;
+
+      // Linhas de corte dos quadrantes (TCL = 30% referência tática; IV = média da temporada)
+      const cutIV = Math.max(6, Math.min(maxIV - 4, avgIV));
+      const cutTCL = 30;
+
+      const xScale = (iv) => padL + (Math.min(iv, maxIV) / maxIV) * plotW;
+      const yScale = (tcl) => padT + plotH - (Math.min(tcl, maxTCL) / maxTCL) * plotH;
+
+      const cxCut = xScale(cutIV);
+      const cyCut = yScale(cutTCL);
+
+      let svg = `
+        <!-- Fundo sutil dos quadrantes -->
+        <rect x="${padL}" y="${padT}" width="${(cxCut - padL).toFixed(1)}" height="${(cyCut - padT).toFixed(1)}" fill="rgba(0, 229, 195, 0.06)" />
+        <rect x="${cxCut.toFixed(1)}" y="${cyCut.toFixed(1)}" width="${(padL + plotW - cxCut).toFixed(1)}" height="${(padT + plotH - cyCut).toFixed(1)}" fill="rgba(255, 92, 119, 0.07)" />
+
+        <!-- Eixos externos -->
+        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="rgba(0,229,195,0.35)" stroke-width="1" />
+        <line x1="${padL}" y1="${padT + plotH}" x2="${padL + plotW}" y2="${padT + plotH}" stroke="rgba(0,229,195,0.35)" stroke-width="1" />
+
+        <!-- Linhas tracejadas dos quadrantes -->
+        <line x1="${cxCut.toFixed(1)}" y1="${padT}" x2="${cxCut.toFixed(1)}" y2="${padT + plotH}" stroke="rgba(255,255,255,0.28)" stroke-dasharray="4 3" stroke-width="1" />
+        <line x1="${padL}" y1="${cyCut.toFixed(1)}" x2="${padL + plotW}" y2="${cyCut.toFixed(1)}" stroke="rgba(255,255,255,0.28)" stroke-dasharray="4 3" stroke-width="1" />
+
+        <!-- Rótulos dos 4 quadrantes -->
+        <text x="${padL + 5}" y="${padT + 11}" fill="#00e5c3" font-size="7.5" font-weight="700" opacity="0.85">DOMÍNIO LETAL</text>
+        <text x="${padL + plotW - 5}" y="${padT + 11}" text-anchor="end" fill="#b4fff2" font-size="7.5" font-weight="700" opacity="0.7">POSSE EFICIENTE</text>
+        <text x="${padL + 5}" y="${padT + plotH - 5}" fill="#ffbe55" font-size="7.5" font-weight="700" opacity="0.75">DIRETO S/ PONTARIA</text>
+        <text x="${padL + plotW - 5}" y="${padT + plotH - 5}" text-anchor="end" fill="#ff5c77" font-size="7.5" font-weight="700" opacity="0.85">POSSE ESTÉRIL</text>
+
+        <!-- Marcações dos eixos -->
+        <text x="${padL - 4}" y="${padT + 4}" text-anchor="end" fill="#00a896" font-size="7.5">100%</text>
+        <text x="${padL - 4}" y="${(cyCut + 3).toFixed(1)}" text-anchor="end" fill="#ffffff" font-size="7.5" opacity="0.75">30%</text>
+        <text x="${padL - 4}" y="${padT + plotH}" text-anchor="end" fill="#00a896" font-size="7.5">0%</text>
+
+        <text x="${padL}" y="${svgH - 12}" fill="#00a896" font-size="7.5">0</text>
+        <text x="${cxCut.toFixed(1)}" y="${svgH - 12}" text-anchor="middle" fill="#ffffff" font-size="7.5" opacity="0.75">${cutIV.toFixed(1)}</text>
+        <text x="${padL + plotW}" y="${svgH - 12}" text-anchor="end" fill="#00a896" font-size="7.5">${maxIV}</text>
+        <text x="${padL + plotW / 2}" y="${svgH - 2}" text-anchor="middle" fill="#00a896" font-size="7.5" font-weight="700">Índice de Verticalidade (IV = Passes Certos / Chutes) →</text>
+      `;
+
+      // Bolhas das partidas (tamanho proporcional à Posse %)
+      matches.forEach((m) => {
+        const cx = xScale(m.iv);
+        const cy = yScale(m.tcl);
+        const r = Math.max(4.5, Math.min(12.5, 3 + ((m.posse - 25) / 55) * 9));
+        const color = getStyleColor(m.estilo);
+        const isSel = selectedMatrixMatchId === m.id;
+        const op = selectedMatrixMatchId ? (isSel ? "1" : "0.28") : "0.78";
+
+        svg += `<circle class="matrix-dot ${isSel ? "selected" : ""}" data-match-id="${m.id}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r.toFixed(1)}" fill="${color}" fill-opacity="${op}" stroke="${color}" stroke-width="1.2" />`;
+      });
+
+      dashMatrixCanvas.innerHTML = `<svg class="matrix-svg" viewBox="0 0 ${svgW} ${svgH}">${svg}</svg>`;
+
+      dashMatrixCanvas.querySelectorAll(".matrix-dot").forEach((dot) => {
+        dot.addEventListener("click", () => {
+          const id = dot.dataset.matchId;
+          selectedMatrixMatchId = selectedMatrixMatchId === id ? null : id;
+          renderPossessionMatrix(lastMatchesSnapshot);
+        });
+      });
+
+      // Atualiza inspetor com a partida selecionada (ou a mais recente)
+      const target = matches.find((m) => m.id === selectedMatrixMatchId) || matches[0];
+      if (target) {
+        let diag = "";
+        if (target.iv <= cutIV && target.tcl >= cutTCL) {
+          diag = "Domínio Letal (ataque direto e alta frieza na finalização)";
+        } else if (target.iv > cutIV && target.tcl >= cutTCL) {
+          diag = "Posse Eficiente (construção paciente convertida em gols)";
+        } else if (target.iv <= cutIV && target.tcl < cutTCL) {
+          diag = "Ataque Direto sem Pontaria (vertical, mas desperdiçando chances)";
+        } else {
+          diag = "Posse Estéril (circulação lateral improdutiva / baixa conversão)";
+        }
+
+        const prefix = selectedMatrixMatchId ? "PARTIDA SELECIONADA" : "ÚLTIMA PARTIDA";
+        dashMatrixInspector.innerHTML = `
+          <div class="dash-inspector-title">${prefix} • R${target.rodada} vs ${target.adversario} (${target.placar})</div>
+          <div>• <strong>Estilo:</strong> ${target.estilo} &nbsp;|&nbsp; <strong>Posse:</strong> ${target.posse}%</div>
+          <div>• <strong>IV:</strong> ${target.iv.toFixed(1)} (${target.passesCertos} passes / ${target.chutes} chutes) &nbsp;|&nbsp; <strong>TCL:</strong> ${target.tcl.toFixed(1)}% (${target.gols}/${target.chutesNoGol})</div>
+          <div style="margin-top:4px;opacity:0.92;"><strong>Diagnóstico:</strong> ${diag}</div>
         `;
       }
     }
