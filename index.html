@@ -8,6 +8,8 @@
 
   <!-- Tesseract.js para OCR local (sem upload de imagem) -->
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <!-- jsPDF para geração local de relatórios textuais em PDF -->
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 
   <style>
     /* =========================================================================
@@ -1191,6 +1193,85 @@
     .dash-collective-badge.visible {
       display: inline-block;
     }
+    /* --- Menu Retrátil de Exportação PDF (Comissão Técnica) --- */
+    .pdf-export-wrap {
+      border-top: 1px dashed rgba(0, 229, 195, 0.28);
+      padding-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .pdf-export-toggle {
+      width: 100%;
+      background-color: var(--bg-input);
+      color: var(--accent);
+      border: 1px solid rgba(0, 229, 195, 0.55);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: background-color 0.15s, border-color 0.15s;
+    }
+
+    .pdf-export-toggle:hover,
+    .pdf-export-toggle.open {
+      background-color: var(--accent-soft);
+      border-color: var(--accent);
+    }
+
+    .pdf-export-menu {
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .pdf-export-menu.open {
+      display: flex;
+    }
+
+    .pdf-export-btn {
+      width: 100%;
+      background-color: #04110f;
+      color: var(--accent);
+      border: 1px solid rgba(0, 229, 195, 0.4);
+      border-radius: 8px;
+      padding: 9px 10px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      transition: background-color 0.15s, border-color 0.15s, transform 0.1s;
+    }
+
+    .pdf-export-btn:hover {
+      background-color: var(--accent-soft);
+      border-color: var(--accent);
+    }
+
+    .pdf-export-btn:active {
+      transform: scale(0.99);
+    }
+
+    .pdf-export-btn-title {
+      font-size: 0.75rem;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      color: #b4fff2;
+    }
+
+    .pdf-export-btn-sub {
+      font-size: 0.64rem;
+      color: var(--accent-dim);
+      line-height: 1.3;
+    }
     /* =========================================================================
        [06] BARRA DE NAVEGAÇÃO INFERIOR FIXA
        ========================================================================= */
@@ -1949,8 +2030,29 @@
 
           <button type="button" id="dash-filter-reset" class="dash-filter-reset">Limpar Filtros</button>
         </div>
-      </div>
 
+        <!-- Menu Retrátil: Relatórios PDF Auto-Selecionados -->
+        <div class="pdf-export-wrap">
+          <button type="button" id="pdf-export-toggle" class="pdf-export-toggle">
+            <span>Exportar PDF (Comissão Técnica)</span>
+            <span id="pdf-export-arrow">▾</span>
+          </button>
+          <div id="pdf-export-menu" class="pdf-export-menu">
+            <button type="button" class="pdf-export-btn" data-pdf-type="ciclo">
+              <span class="pdf-export-btn-title">1. Dossiê de Ciclo (Completo)</span>
+              <span class="pdf-export-btn-sub">Auto: Temporada inteira + destaque das últimas 5 rodadas (11 módulos + log).</span>
+            </button>
+            <button type="button" class="pdf-export-btn" data-pdf-type="matchups">
+              <span class="pdf-export-btn-title">2. Briefing de Matchups (Pré-Jogo / Crise)</span>
+              <span class="pdf-export-btn-sub">Auto: Quebra por Formação/Estilo Rival + Vitórias vs. Tropeços.</span>
+            </button>
+            <button type="button" class="pdf-export-btn" data-pdf-type="elenco">
+              <span class="pdf-export-btn-title">3. Raio-X de Elenco (Atletas &amp; Banco)</span>
+              <span class="pdf-export-btn-sub">Auto: Todos os jogadores (SO, IPC, TAG), Sinergia T/R e Clutch Index.</span>
+            </button>
+          </div>
+        </div>
+      </div>
       <!-- 1.1 Mapa de Calor Vetorial (Zonas 1 a 18) -->
       <div id="dash-spatial-card" class="dash-card">
         <div class="dash-card-head">
@@ -6914,6 +7016,745 @@
         c.classList.toggle("active", c.dataset.rangePreset === "all")
       );
       applyDashboardFilters();
+    });
+    /* -----------------------------------------------------------------------
+       [8.22] EXPORTAÇÃO DE RELATÓRIOS TEXTUAIS (3 PDFs AUTO-SELECIONADOS)
+       ----------------------------------------------------------------------- */
+    const pdfExportToggle = document.getElementById("pdf-export-toggle");
+    const pdfExportMenu = document.getElementById("pdf-export-menu");
+    const pdfExportArrow = document.getElementById("pdf-export-arrow");
+
+    pdfExportToggle.addEventListener("click", () => {
+      const isOpen = pdfExportMenu.classList.toggle("open");
+      pdfExportToggle.classList.toggle("open", isOpen);
+      pdfExportArrow.textContent = isOpen ? "▴" : "▾";
+    });
+
+    function pdfSafe(str) {
+      return String(str ?? "")
+        .replace(/→/g, "->")
+        .replace(/×/g, "x")
+        .replace(/[—–]/g, "-")
+        .replace(/[“”]/g, '"')
+        .replace(/[‘’]/g, "'")
+        .replace(/Δ/g, "Delta ")
+        .replace(/μ/g, "Media")
+        .replace(/σ/g, "DP")
+        .replace(/≥/g, ">=")
+        .replace(/≤/g, "<=");
+    }
+
+    function createPdfWriter() {
+      const jsPDF = window.jspdf?.jsPDF;
+      if (!jsPDF) {
+        throw new Error("Biblioteca jsPDF não carregada. Verifique a conexão.");
+      }
+      const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+      const marginL = 12;
+      const maxW = 186;
+      let y = 14;
+
+      const ensureSpace = (need = 6) => {
+        if (y + need > 284) {
+          doc.addPage();
+          y = 14;
+        }
+      };
+
+      return {
+        doc,
+        header(title, subtitle) {
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(13);
+          doc.text(pdfSafe(title), marginL, y);
+          y += 5.5;
+          if (subtitle) {
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(8.5);
+            const lines = doc.splitTextToSize(pdfSafe(subtitle), maxW);
+            doc.text(lines, marginL, y);
+            y += lines.length * 4 + 2;
+          }
+          doc.setDrawColor(120);
+          doc.setLineWidth(0.3);
+          doc.line(marginL, y, marginL + maxW, y);
+          y += 5;
+        },
+        section(title) {
+          ensureSpace(10);
+          y += 2;
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(10.5);
+          doc.text(pdfSafe(title), marginL, y);
+          y += 1.5;
+          doc.setDrawColor(180);
+          doc.setLineWidth(0.2);
+          doc.line(marginL, y, marginL + maxW, y);
+          y += 4.5;
+        },
+        sub(title) {
+          ensureSpace(7);
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(9);
+          doc.text(pdfSafe(title), marginL, y);
+          y += 4.2;
+        },
+        line(text, indent = 0, bold = false) {
+          doc.setFont("helvetica", bold ? "bold" : "normal");
+          doc.setFontSize(8.3);
+          const lines = doc.splitTextToSize(pdfSafe(text), maxW - indent);
+          ensureSpace(lines.length * 3.8 + 1);
+          doc.text(lines, marginL + indent, y);
+          y += lines.length * 3.8 + 0.8;
+        },
+        mono(text) {
+          doc.setFont("courier", "normal");
+          doc.setFontSize(7.6);
+          const lines = doc.splitTextToSize(pdfSafe(text), maxW);
+          ensureSpace(lines.length * 3.5 + 0.6);
+          doc.text(lines, marginL, y);
+          y += lines.length * 3.5 + 0.6;
+        },
+        gap(mm = 2.5) {
+          y += mm;
+        },
+        save(filename) {
+          doc.save(filename);
+        }
+      };
+    }
+
+    function getSeasonMatchesAsc() {
+      const list = [];
+      if (lastMatchesSnapshot) {
+        lastMatchesSnapshot.forEach((docSnap) => {
+          list.push({ id: docSnap.id, ...docSnap.data() });
+        });
+      }
+      return list.sort((a, b) => Number(a.rodada || 0) - Number(b.rodada || 0));
+    }
+
+    function calcTeamBundle(matches) {
+      let jFim = 0, v = 0, e = 0, d = 0, gp = 0, gc = 0;
+      let mPass = 0, mPassC = 0, mCh = 0, mChG = 0, mDes = 0, mInt = 0, mFal = 0, mDef = 0, mPosseSum = 0, mPosseN = 0;
+      let aPass = 0, aPassC = 0, aCh = 0, aChG = 0, aDes = 0, aInt = 0, aFal = 0, aDef = 0, aPosseSum = 0, aPosseN = 0;
+      let ivSum = 0, ivN = 0, ppdaSum = 0, ppdaN = 0, ipeSum = 0, ipeN = 0, ldSum = 0, ldN = 0;
+      let linhaAltaPpdaAlto = 0;
+
+      // Intervalo 1T vs 2T
+      let jDelta = 0;
+      const dt = { c1: 0, c2: 0, cg1: 0, cg2: 0, p1: 0, p2: 0, d1: 0, d2: 0, g1: 0, g2: 0, gs1: 0, gs2: 0, pa1: 0, pa2: 0, pd1: 0, pd2: 0 };
+      let gols2T = 0, golsRes2T = 0, assistResTit2T = 0;
+
+      // Espacial & Sankey & Timeline
+      const spOf = { total: 0, assist: 0, solo: 0, zones: {}, vectors: new Map() };
+      const spDf = { total: 0, assist: 0, solo: 0, zones: {}, vectors: new Map() };
+      for (let z = 1; z <= 18; z++) {
+        spOf.zones[z] = { g: 0, a: 0, s: 0 };
+        spDf.zones[z] = { g: 0, a: 0, s: 0 };
+      }
+      const dyads = { "T-T": 0, "T-R": 0, "R-T": 0, "R-R": 0, "SOLO": 0 };
+      let deltaFaixaSum = 0, deltaFaixaN = 0;
+
+      const bins = TIMELINE_BINS.map((b) => ({ ...b, proT: 0, proR: 0, pro: 0, sof: 0, sofAc: 0 }));
+      let totalSofGols = 0, totalSofAc = 0;
+
+      // Matchups
+      const matchups = new Map();
+      const byAdvForm = new Map();
+
+      // Elenco & Clutch
+      const players = new Map();
+      const clutchMat = { T: { aT: 0, aR: 0, solo: 0 }, R: { aT: 0, aR: 0, solo: 0 } };
+      let resDec = 0, resMarg = 0, titDec = 0, titMarg = 0, totalGolsEq = 0, partBanco = 0;
+
+      const getPlayer = (nome) => {
+        if (!players.has(nome)) {
+          players.set(nome, { nome, g: 0, a: 0, solo: 0, t: 0, r: 0, zG: {}, zA: {}, events: [] });
+        }
+        return players.get(nome);
+      };
+
+      matches.forEach((m) => {
+        const fim = m.scout?.fimPartida;
+        const ht = m.scout?.primeiroTempo;
+        const meuForm = m.meuTime?.taticaInicial?.formacao || "N/D";
+        const meuEst = m.meuTime?.taticaInicial?.estilo || "N/D";
+        const advForm = m.adversario?.taticaInicial?.formacao || "N/D";
+        const advEst = m.adversario?.taticaInicial?.estilo || "N/D";
+
+        if (fim?.meuTime && fim?.adversario) {
+          const gm = Number(fim.meuTime.gols);
+          const ga = Number(fim.adversario.gols);
+          if (!Number.isNaN(gm) && !Number.isNaN(ga)) {
+            jFim++;
+            gp += gm; gc += ga;
+            if (gm > ga) v++; else if (gm === ga) e++; else d++;
+
+            const ms = fim.meuTime.stats || {};
+            const as = fim.adversario.stats || {};
+            const mp = Number(ms.passes || 0), mpc = Number(ms.passesCertos || 0), mc = Number(ms.chutes || 0), mcg = Number(ms.chutesNoGol || 0);
+            const mde = Number(ms.desarmes || 0), min = Number(ms.interceptacoes || 0), mfa = Number(ms.faltas || 0), mdf = Number(ms.defesas || 0);
+            const mpo = Number(ms.posseBola);
+
+            const ap = Number(as.passes || 0), apc = Number(as.passesCertos || 0), ac = Number(as.chutes || 0), acg = Number(as.chutesNoGol || 0);
+            const ade = Number(as.desarmes || 0), ain = Number(as.interceptacoes || 0), afa = Number(as.faltas || 0), adf = Number(as.defesas || 0);
+            const apo = Number(as.posseBola);
+
+            mPass += mp; mPassC += mpc; mCh += mc; mChG += mcg; mDes += mde; mInt += min; mFal += mfa; mDef += mdf;
+            aPass += ap; aPassC += apc; aCh += ac; aChG += acg; aDes += ade; aInt += ain; aFal += afa; aDef += adf;
+            if (!Number.isNaN(mpo) && mpo > 0) { mPosseSum += mpo; mPosseN++; }
+            if (!Number.isNaN(apo) && apo > 0) { aPosseSum += apo; aPosseN++; }
+
+            if (mc > 0) { ivSum += mpc / mc; ivN++; }
+            const acoesDef = mde + min + mfa;
+            if (acoesDef > 0 && ap > 0) {
+              const ppda = ap / acoesDef;
+              ppdaSum += ppda; ppdaN++;
+              if ((meuEst === "Posse de bola" || meuEst === "Contra-ataque rápido") && ppda > 15) linhaAltaPpdaAlto++;
+            }
+            if (apo > 0) { ipeSum += mde / apo; ipeN++; }
+            if (mde > 0 || mfa > 0) { ldSum += (mde > 0 ? mfa / mde : mfa); ldN++; }
+
+            // Matchup por combinação completa
+            if (meuForm !== "N/D" && advForm !== "N/D") {
+              const mk = `${meuForm} (${meuEst}) x ${advForm} (${advEst})`;
+              if (!matchups.has(mk)) matchups.set(mk, { label: mk, j: 0, v: 0, e: 0, d: 0, dcag: 0, gm: 0, cgm: 0, ga: 0, cga: 0 });
+              const c = matchups.get(mk);
+              c.j++; if (gm > ga) c.v++; else if (gm === ga) c.e++; else c.d++;
+              c.dcag += (mcg - acg); c.gm += gm; c.cgm += mcg; c.ga += ga; c.cga += acg;
+            }
+            if (advForm !== "N/D") {
+              if (!byAdvForm.has(advForm)) byAdvForm.set(advForm, { form: advForm, j: 0, v: 0, e: 0, d: 0, gp: 0, gc: 0, dcag: 0 });
+              const af = byAdvForm.get(advForm);
+              af.j++; if (gm > ga) af.v++; else if (gm === ga) af.e++; else af.d++;
+              af.gp += gm; af.gc += ga; af.dcag += (mcg - acg);
+            }
+          }
+        }
+
+        // Delta 1T -> 2T
+        if (ht?.meuTime?.stats && fim?.meuTime?.stats && ht?.adversario?.stats && fim?.adversario?.stats) {
+          jDelta++;
+          const m1 = ht.meuTime.stats, mF = fim.meuTime.stats;
+          const a1 = ht.adversario.stats, aF = fim.adversario.stats;
+          const c1 = Number(m1.chutes || 0), c2 = Math.max(0, Number(mF.chutes || 0) - c1);
+          const cg1 = Number(m1.chutesNoGol || 0), cg2 = Math.max(0, Number(mF.chutesNoGol || 0) - cg1);
+          const p1 = Number(m1.passesCertos || 0), p2 = Math.max(0, Number(mF.passesCertos || 0) - p1);
+          const des1 = Number(m1.desarmes || 0), des2 = Math.max(0, Number(mF.desarmes || 0) - des1);
+          const int1 = Number(m1.interceptacoes || 0), int2 = Math.max(0, Number(mF.interceptacoes || 0) - int1);
+          const fal1 = Number(m1.faltas || 0), fal2 = Math.max(0, Number(mF.faltas || 0) - fal1);
+          const g1 = Number(ht.meuTime.gols || 0), g2 = Math.max(0, Number(fim.meuTime.gols || 0) - g1);
+          const gs1 = Number(ht.adversario.gols || 0), gs2 = Math.max(0, Number(fim.adversario.gols || 0) - gs1);
+          const pa1 = Number(a1.passes || 0), pa2 = Math.max(0, Number(aF.passes || 0) - pa1);
+
+          dt.c1 += c1; dt.c2 += c2; dt.cg1 += cg1; dt.cg2 += cg2; dt.p1 += p1; dt.p2 += p2;
+          dt.d1 += (des1 + int1); dt.d2 += (des2 + int2); dt.g1 += g1; dt.g2 += g2; dt.gs1 += gs1; dt.gs2 += gs2;
+          dt.pa1 += pa1; dt.pa2 += pa2; dt.pd1 += (des1 + int1 + fal1); dt.pd2 += (des2 + int2 + fal2);
+        }
+
+        // Eventos de Gols (cronológicos para Clutch)
+        if (Array.isArray(m.gols) && m.gols.length > 0) {
+          const ordered = sortMatchGoalsChronologically(m.gols);
+          let scM = 0, scA = 0;
+
+          ordered.forEach((g) => {
+            const isMeu = g.time === "meuTime";
+            const binIdx = getTimelineBinIndex(g);
+            const hasAc = Number(g.acrescimo || 0) > 0;
+
+            if (!isMeu) {
+              scA++;
+              totalSofGols++;
+              if (hasAc) totalSofAc++;
+              if (binIdx !== -1) {
+                bins[binIdx].sof++;
+                if (hasAc) bins[binIdx].sofAc++;
+              }
+              if (g.zonaGol && spDf.zones[g.zonaGol]) {
+                spDf.total++;
+                spDf.zones[g.zonaGol].g++;
+                if (g.temAssistencia && g.zonaAssistencia && spDf.zones[g.zonaAssistencia]) {
+                  spDf.assist++;
+                  spDf.zones[g.zonaAssistencia].a++;
+                  const vk = `Z${g.zonaAssistencia}->Z${g.zonaGol}`;
+                  spDf.vectors.set(vk, (spDf.vectors.get(vk) || 0) + 1);
+                } else {
+                  spDf.solo++;
+                  spDf.zones[g.zonaGol].s++;
+                }
+              }
+              return;
+            }
+
+            const diffBefore = scM - scA;
+            const isDec = diffBefore === -1 || diffBefore === 0;
+            scM++;
+            totalGolsEq++;
+
+            const is2T = g.tempo === "2T" || (g.minuto !== null && Number(g.minuto) > 45);
+            if (is2T) {
+              gols2T++;
+              if (g.statusMarcador === "R") golsRes2T++;
+              else if (g.statusMarcador === "T" && g.temAssistencia && g.statusAssistente === "R") assistResTit2T++;
+            }
+
+            if (binIdx !== -1) {
+              bins[binIdx].pro++;
+              if (binIdx >= 3 && g.statusMarcador === "R") bins[binIdx].proR++;
+              else bins[binIdx].proT++;
+            }
+
+            if (g.zonaGol && spOf.zones[g.zonaGol]) {
+              spOf.total++;
+              spOf.zones[g.zonaGol].g++;
+              if (g.temAssistencia && g.zonaAssistencia && spOf.zones[g.zonaAssistencia]) {
+                spOf.assist++;
+                spOf.zones[g.zonaAssistencia].a++;
+                const vk = `Z${g.zonaAssistencia}->Z${g.zonaGol}`;
+                spOf.vectors.set(vk, (spOf.vectors.get(vk) || 0) + 1);
+                deltaFaixaSum += getZoneFaixa(g.zonaGol) - getZoneFaixa(g.zonaAssistencia);
+                deltaFaixaN++;
+              } else {
+                spOf.solo++;
+                spOf.zones[g.zonaGol].s++;
+              }
+            }
+
+            if (!g.temAssistencia) {
+              dyads.SOLO++;
+            } else if (g.statusAssistente && g.statusMarcador) {
+              const dk = `${g.statusAssistente}-${g.statusMarcador}`;
+              if (dyads[dk] !== undefined) dyads[dk]++;
+            }
+
+            if (g.statusMarcador === "R") partBanco++;
+            if (g.temAssistencia && g.statusAssistente === "R") partBanco++;
+
+            if (g.statusMarcador === "T" || g.statusMarcador === "R") {
+              if (g.statusMarcador === "R") { if (isDec) resDec++; else resMarg++; }
+              else { if (isDec) titDec++; else titMarg++; }
+
+              if (g.temAssistencia && (g.statusAssistente === "T" || g.statusAssistente === "R")) {
+                if (g.statusAssistente === "T") clutchMat[g.statusMarcador].aT++;
+                else clutchMat[g.statusMarcador].aR++;
+              } else if (!g.temAssistencia) {
+                clutchMat[g.statusMarcador].solo++;
+              }
+            }
+
+            const minStr = g.minutoTexto || (g.minuto != null ? `${g.minuto}'` : "?");
+            if (g.marcador) {
+              const p = getPlayer(g.marcador);
+              p.g++;
+              if (!g.temAssistencia) p.solo++;
+              if (g.statusMarcador === "R") p.r++; else p.t++;
+              if (g.zonaGol) p.zG[g.zonaGol] = (p.zG[g.zonaGol] || 0) + 1;
+              p.events.push(`R${m.rodada} vs ${m.adversario?.nome || "Adv"} (${minStr} ${g.tempo || ""}) GOL [${g.statusMarcador || "?"}] Z${g.zonaGol || "?"} ${isDec ? "DECISIVO" : "MARGEM"}`);
+            }
+            if (g.temAssistencia && g.assistente) {
+              const p = getPlayer(g.assistente);
+              p.a++;
+              if (g.statusAssistente === "R") p.r++; else p.t++;
+              if (g.zonaAssistencia) p.zA[g.zonaAssistencia] = (p.zA[g.zonaAssistencia] || 0) + 1;
+              p.events.push(`R${m.rodada} vs ${m.adversario?.nome || "Adv"} (${minStr} ${g.tempo || ""}) ASSIST [${g.statusAssistente || "?"}] Z${g.zonaAssistencia || "?"}->Z${g.zonaGol || "?"}`);
+            }
+          });
+        }
+      });
+
+      const pct = (num, den) => (den > 0 ? (num / den) * 100 : 0);
+      const apGeral = jFim > 0 ? ((3 * v + e) / (3 * jFim)) * 100 : 0;
+      const tclMeu = pct(gp, mChG);
+      const tclAdv = pct(gc, aChG);
+      const ibg = pct(aDef, mChG);
+      const ivAvg = ivN > 0 ? ivSum / ivN : 0;
+      const ppdaAvg = ppdaN > 0 ? ppdaSum / ppdaN : 0;
+      const ipeAvg = ipeN > 0 ? ipeSum / ipeN : 0;
+      const ldAvg = ldN > 0 ? ldSum / ldN : 0;
+      const posseAvg = mPosseN > 0 ? mPosseSum / mPosseN : 0;
+
+      const tcl1 = pct(dt.g1, dt.cg1);
+      const tcl2 = pct(dt.g2, dt.cg2);
+      const ppda1 = dt.pd1 > 0 ? dt.pa1 / dt.pd1 : 0;
+      const ppda2 = dt.pd2 > 0 ? dt.pa2 / dt.pd2 : 0;
+      const iids = pct(golsRes2T + assistResTit2T, gols2T);
+      const iva = pct(totalSofAc, totalSofGols);
+      const cFinal = pct(bins[5].proR, bins[5].pro);
+
+      const totGolsRes = clutchMat.R.aT + clutchMat.R.aR + clutchMat.R.solo;
+      const totPartRes = totGolsRes + clutchMat.T.aR;
+      const titBanco = totPartRes > 0 ? ((clutchMat.R.aT + clutchMat.T.aR) / totPartRes) * 100 : null;
+      const igdBanco = totGolsRes > 0 ? (resDec / totGolsRes) * 100 : null;
+      const iriBanco = totGolsRes > 0 ? (clutchMat.R.solo / totGolsRes) * 100 : null;
+      const soBanco = pct(partBanco, totalGolsEq);
+
+      const playersList = Array.from(players.values())
+        .map((p) => {
+          const part = p.g + p.a;
+          return {
+            ...p,
+            part,
+            so: pct(part, totalGolsEq),
+            ipc: part > 0 ? (p.a - p.g) / part : 0,
+            tag: pct(p.solo, p.g),
+            cond: p.r > p.t ? "R" : p.t > 0 && p.r > 0 ? "T/R" : "T"
+          };
+        })
+        .sort((a, b) => b.so - a.so);
+
+      // Flags automáticas de alerta
+      const flags = [];
+      if (playersList[0] && playersList[0].so > 45) flags.push(`[ALERTA: Dependencia Ofensiva - ${playersList[0].nome} com SO ${playersList[0].so.toFixed(1)}%]`);
+      if (linhaAltaPpdaAlto > 0) flags.push(`[ALERTA: Coerencia Defensiva - ${linhaAltaPpdaAlto} jogo(s) de Linha Alta com PPDA > 15]`);
+      if (ibg > 65 && tclMeu < 30) flags.push(`[ALERTA: Azar/Goleiro Rival - IBG em ${ibg.toFixed(0)}% com TCL em ${tclMeu.toFixed(0)}%]`);
+      if (jDelta > 0 && (ppda2 - ppda1) >= 3 && dt.gs2 > dt.gs1) flags.push(`[ALERTA: Fadiga 2T - PPDA subiu +${(ppda2 - ppda1).toFixed(1)} com aumento de gols sofridos (${dt.gs1}->${dt.gs2})]`);
+      if (iva >= 25) flags.push(`[ALERTA: Vulnerabilidade Acrescimos - IVA em ${iva.toFixed(0)}%]`);
+      if (ldAvg >= 0.75) flags.push(`[ALERTA: Botes Descobertos - LD medio alto (${ldAvg.toFixed(2)} faltas/desarme)]`);
+
+      return {
+        jTotal: matches.length, jFim, jDelta, v, e, d, apGeral, gp, gc, sg: gp - gc,
+        funnelMeu: { prec: pct(mPassC, mPass), fin: pct(mCh, mPassC), pont: pct(mChG, mCh), tcl: tclMeu, pass: `${mPassC}/${mPass}`, ch: mCh, chG: mChG, g: gp },
+        funnelAdv: { prec: pct(aPassC, aPass), fin: pct(aCh, aPassC), pont: pct(aChG, aCh), tcl: tclAdv, pass: `${aPassC}/${aPass}`, ch: aCh, chG: aChG, g: gc },
+        ibg, posseAvg, ivAvg, ppdaAvg, ipeAvg, ldAvg,
+        delta: { ...dt, tcl1, tcl2, ppda1, ppda2, iids, gols2T, golsRes2T, assistResTit2T },
+        spOf, spDf, dyads, deltaFaixaAvg: deltaFaixaN > 0 ? deltaFaixaSum / deltaFaixaN : null,
+        bins, iva, cFinal, totalSofGols, totalSofAc,
+        matchups: Array.from(matchups.values()).sort((a, b) => b.j - a.j),
+        byAdvForm: Array.from(byAdvForm.values()).sort((a, b) => b.j - a.j),
+        playersList, totalGolsEq, soBanco, clutchMat, titBanco, igdBanco, iriBanco, resDec, resMarg, titDec, titMarg,
+        flags
+      };
+    }
+
+    function writeSpatialBlock(w, title, sp) {
+      w.sub(`${title} (Total: ${sp.total}G | Com Assist: ${sp.assist} | Solo: ${sp.solo})`);
+      if (sp.total === 0) { w.line("Sem gols registrados com zona.", 2); return; }
+      const activeZones = [];
+      for (let z = 1; z <= 18; z++) {
+        const st = sp.zones[z];
+        if (st.g > 0 || st.a > 0) {
+          const cG = sp.total > 0 ? ((st.g / sp.total) * 100).toFixed(0) : "0";
+          const cA = sp.assist > 0 ? ((st.a / sp.assist) * 100).toFixed(0) : "0";
+          const rS = st.g > 0 ? ((st.s / st.g) * 100).toFixed(0) : "0";
+          activeZones.push(`Z${z}: ${st.g}G (Cgol ${cG}%), ${st.a}A (Cass ${cA}%), ${st.s} Solo (Rsolo ${rS}%)`);
+        }
+      }
+      activeZones.forEach((txt) => w.line(`- ${txt}`, 2));
+      const topVecs = Array.from(sp.vectors.entries()).sort((a, b) => b[1] - a[1]).slice(0, 8);
+      if (topVecs.length) {
+        w.line("Principais vetores: " + topVecs.map(([k, v]) => `${k} (${v}x)`).join(" | "), 2);
+      }
+    }
+
+    function writeGranularLog(w, matches, title = "LOG GRANULAR PARTIDA A PARTIDA") {
+      w.section(title);
+      matches.forEach((m) => {
+        const fim = m.scout?.fimPartida;
+        const ht = m.scout?.primeiroTempo;
+        const gm = fim?.meuTime?.gols ?? "?";
+        const ga = fim?.adversario?.gols ?? "?";
+        const resTag = (typeof gm === "number" && typeof ga === "number")
+          ? (gm > ga ? "[V]" : gm === ga ? "[E]" : "[D]")
+          : "[PARCIAL]";
+        const htStr = ht ? ` (HT ${ht.meuTime?.gols ?? "?"}x${ht.adversario?.gols ?? "?"})` : "";
+        const meuTat = `${m.meuTime?.taticaInicial?.formacao || "?"} ${m.meuTime?.taticaInicial?.estilo || ""}`.trim();
+        const advTat = `${m.adversario?.taticaInicial?.formacao || "?"} ${m.adversario?.taticaInicial?.estilo || ""}`.trim();
+
+        w.line(`R${String(m.rodada || "?").padStart(2, "0")} ${resTag} vs ${m.adversario?.nome || "Adversario"} | ${gm}x${ga}${htStr} | Nosso: ${meuTat} | Rival: ${advTat}`, 0, true);
+
+        if (fim?.meuTime?.stats && fim?.adversario?.stats) {
+          const ms = fim.meuTime.stats, as = fim.adversario.stats;
+          const iv = Number(ms.chutes) > 0 ? (Number(ms.passesCertos) / Number(ms.chutes)).toFixed(1) : "-";
+          const tcl = Number(ms.chutesNoGol) > 0 ? ((Number(fim.meuTime.gols) / Number(ms.chutesNoGol)) * 100).toFixed(0) + "%" : "-";
+          const acDef = Number(ms.desarmes || 0) + Number(ms.interceptacoes || 0) + Number(ms.faltas || 0);
+          const ppda = acDef > 0 ? (Number(as.passes || 0) / acDef).toFixed(1) : "-";
+          const ipe = Number(as.posseBola) > 0 ? (Number(ms.desarmes || 0) / Number(as.posseBola)).toFixed(2) : "-";
+          const ld = Number(ms.desarmes) > 0 ? (Number(ms.faltas || 0) / Number(ms.desarmes)).toFixed(2) : String(ms.faltas || 0);
+          w.mono(`  Stats: Posse ${ms.posseBola ?? "?"}% | Chutes ${ms.chutes ?? "?"}(${ms.chutesNoGol ?? "?"} alvo) vs ${as.chutes ?? "?"}(${as.chutesNoGol ?? "?"}) | Passes ${ms.passesCertos ?? "?"}/${ms.passes ?? "?"} | IV ${iv} | TCL ${tcl} | PPDA ${ppda} | IPE ${ipe} | LD ${ld} | DefRival ${as.defesas ?? "?"}`);
+        }
+
+        if (Array.isArray(m.gols) && m.gols.length > 0) {
+          const gLines = sortMatchGoalsChronologically(m.gols).map((g) => {
+            const min = g.minutoTexto || (g.minuto != null ? `${g.minuto}'` : "?");
+            const side = g.time === "meuTime" ? "PRO" : "SOF";
+            const st = g.time === "meuTime" ? `[${g.statusTexto || g.statusMarcador || "?"}]` : "";
+            const ass = g.temAssistencia ? ` (A: ${g.assistente || "?"} Z${g.zonaAssistencia || "?"}->Z${g.zonaGol || "?"})` : ` (Solo Z${g.zonaGol || "?"})`;
+            return `${min} ${side} ${g.marcador || "?"}${st}${ass}`;
+          });
+          w.mono(`  Gols: ${gLines.join(" ; ")}`);
+        }
+      });
+    }
+
+    function generatePdfDossieCiclo() {
+      const all = getSeasonMatchesAsc();
+      if (all.length === 0) { showToast("Nenhuma partida registrada nesta temporada."); return; }
+
+      const tempId = getTemporadaDocId();
+      const last5 = all.slice(-5);
+      const rFirst = all[0].rodada || 1;
+      const rLast = all[all.length - 1].rodada || all.length;
+      const l5First = last5[0].rodada || 1;
+
+      const sAll = calcTeamBundle(all);
+      const sL5 = calcTeamBundle(last5);
+      const w = createPdfWriter();
+
+      w.header(
+        `DOSSIE DE CICLO (COMPLETO) - ${tempId}`,
+        `Auto-selecao: Temporada completa (R${rFirst}-R${rLast}, ${sAll.jTotal} jogos / ${sAll.jFim} completos / ${sAll.jDelta} com 1T+FT) + Destaque Ultimas 5 (R${l5First}-R${rLast}).`
+      );
+
+      // 1. Comparativo Ultimas 5 vs Temporada + Flags
+      w.section("1. RESUMO EXECUTIVO: ULTIMAS 5 RODADAS vs. MEDIA DA TEMPORADA");
+      w.mono(`Retrospecto : L5 ${sL5.v}V-${sL5.e}E-${sL5.d}D (AP ${sL5.apGeral.toFixed(0)}%, SG ${sL5.sg >= 0 ? "+" : ""}${sL5.sg}) | Temp ${sAll.v}V-${sAll.e}E-${sAll.d}D (AP ${sAll.apGeral.toFixed(0)}%, SG ${sAll.sg >= 0 ? "+" : ""}${sAll.sg})`);
+      w.mono(`Modelo/Posse: Posse L5 ${sL5.posseAvg.toFixed(0)}% [Temp ${sAll.posseAvg.toFixed(0)}%] | IV L5 ${sL5.ivAvg.toFixed(1)} [Temp ${sAll.ivAvg.toFixed(1)}] | TCL L5 ${sL5.funnelMeu.tcl.toFixed(0)}% [Temp ${sAll.funnelMeu.tcl.toFixed(0)}%] | IBG L5 ${sL5.ibg.toFixed(0)}% [Temp ${sAll.ibg.toFixed(0)}%]`);
+      w.mono(`Pressao/Def : PPDA L5 ${sL5.ppdaAvg.toFixed(1)} [Temp ${sAll.ppdaAvg.toFixed(1)}] | IPE L5 ${sL5.ipeAvg.toFixed(2)} [Temp ${sAll.ipeAvg.toFixed(2)}] | LD L5 ${sL5.ldAvg.toFixed(2)} [Temp ${sAll.ldAvg.toFixed(2)}]`);
+      w.mono(`Banco/Clutch: SO_banco L5 ${sL5.soBanco.toFixed(0)}% [Temp ${sAll.soBanco.toFixed(0)}%] | IIDS 2T L5 ${sL5.delta.iids.toFixed(0)}% [Temp ${sAll.delta.iids.toFixed(0)}%] | IVA L5 ${sL5.iva.toFixed(0)}% [Temp ${sAll.iva.toFixed(0)}%]`);
+      if (sAll.flags.length) {
+        w.sub("Flags Automaticas da Temporada:");
+        sAll.flags.forEach((f) => w.line(f, 2, true));
+      }
+
+      // 2. Inteligência Espacial + Sankey
+      w.section("2. INTELIGENCIA ESPACIAL (ZONAS 1-18) & SANKEY DE DIADES");
+      writeSpatialBlock(w, "Camada Ofensiva (Gols Pro)", sAll.spOf);
+      w.gap(1.5);
+      writeSpatialBlock(w, "Camada Defensiva (Gols Sofridos)", sAll.spDf);
+      w.gap(1.5);
+      w.line(`Diades Sankey (Pro): T->T=${sAll.dyads["T-T"]} | T->R=${sAll.dyads["T-R"]} | R->T=${sAll.dyads["R-T"]} | R->R=${sAll.dyads["R-R"]} | Solo=${sAll.dyads.SOLO} | DeltaFaixa medio: ${sAll.deltaFaixaAvg !== null ? sAll.deltaFaixaAvg.toFixed(2) : "-"}`);
+
+      // 3. Funil de Construção (Meu vs Adv)
+      w.section("3. FUNIL DE CONSTRUCAO & PROXY PSxG (MEU TIME vs. ADVERSARIO)");
+      w.mono(`Meu Time  : Passes ${sAll.funnelMeu.prec.toFixed(1)}% (${sAll.funnelMeu.pass}) -> Fin ${sAll.funnelMeu.fin.toFixed(1)}% (${sAll.funnelMeu.ch} ch) -> Pontaria ${sAll.funnelMeu.pont.toFixed(1)}% (${sAll.funnelMeu.chG} alvo) -> TCL ${sAll.funnelMeu.tcl.toFixed(1)}% (${sAll.funnelMeu.g}G)`);
+      w.mono(`Adversario: Passes ${sAll.funnelAdv.prec.toFixed(1)}% (${sAll.funnelAdv.pass}) -> Fin ${sAll.funnelAdv.fin.toFixed(1)}% (${sAll.funnelAdv.ch} ch) -> Pontaria ${sAll.funnelAdv.pont.toFixed(1)}% (${sAll.funnelAdv.chG} alvo) -> TCL ${sAll.funnelAdv.tcl.toFixed(1)}% (${sAll.funnelAdv.g}G)`);
+      w.line(`Proxy PSxG (IBG - Bloqueio do Goleiro Rival): ${sAll.ibg.toFixed(1)}%`);
+
+      // 4. Dinâmica Intra-Jogo (Delta 1T -> 2T + Timeline 15')
+      w.section("4. DINAMICA INTRA-JOGO (DELTA 1T->2T & JANELAS DE 15 MINUTOS)");
+      if (sAll.jDelta > 0) {
+        const jD = sAll.jDelta;
+        w.mono(`Delta 1T->2T (${jD} jogos): Chutes ${(sAll.delta.c1/jD).toFixed(1)}->${(sAll.delta.c2/jD).toFixed(1)} | NoAlvo ${(sAll.delta.cg1/jD).toFixed(1)}->${(sAll.delta.cg2/jD).toFixed(1)} | PassesC ${(sAll.delta.p1/jD).toFixed(0)}->${(sAll.delta.p2/jD).toFixed(0)} | Des+Int ${(sAll.delta.d1/jD).toFixed(1)}->${(sAll.delta.d2/jD).toFixed(1)}`);
+        w.mono(`Taxas 1T->2T: TCL ${sAll.delta.tcl1.toFixed(0)}%->${sAll.delta.tcl2.toFixed(0)}% | PPDA ${sAll.delta.ppda1.toFixed(1)}->${sAll.delta.ppda2.toFixed(1)} | GolsPro ${sAll.delta.g1}->${sAll.delta.g2} | GolsSof ${sAll.delta.gs1}->${sAll.delta.gs2} | IIDS Banco 2T: ${sAll.delta.iids.toFixed(0)}%`);
+      } else {
+        w.line("Sem partidas com ambos os scouts (1T + FT) para Delta de Intervalo.");
+      }
+      w.sub(`Timeline 15' (IVA Acrescimos: ${sAll.iva.toFixed(0)}% | C_final Banco 76-90+': ${sAll.cFinal.toFixed(0)}%)`);
+      sAll.bins.forEach((b) => {
+        const sg = b.pro - b.sof;
+        w.mono(`  ${b.label.padEnd(8)} | Pro: ${b.pro} (T:${b.proT}/R:${b.proR}) | Sof: ${b.sof} (Ac:${b.sofAc}) | SG: ${sg >= 0 ? "+" : ""}${sg}`);
+      });
+
+      // 5. Matchups Táticos
+      w.section("5. MATRIZ DE CONFRONTOS TATICOS (MATCHUPS)");
+      if (sAll.matchups.length === 0) {
+        w.line("Sem confrontos completos com formacao/estilo de ambos os times.");
+      } else {
+        sAll.matchups.forEach((c) => {
+          const ap = ((3 * c.v + c.e) / (3 * c.j)) * 100;
+          const dcag = c.dcag / c.j;
+          const sel = (c.cgm > 0 ? (c.gm / c.cgm) * 100 : 0) - (c.cga > 0 ? (c.ga / c.cga) * 100 : 0);
+          w.mono(`${c.label} | ${c.j}J (${c.v}-${c.e}-${c.d}) | AP ${ap.toFixed(0)}% | DeltaCAG ${dcag >= 0 ? "+" : ""}${dcag.toFixed(1)} | SEL ${sel >= 0 ? "+" : ""}${sel.toFixed(0)}%`);
+        });
+      }
+
+      // 6. Papel Ofensivo + Sinergia Banco
+      w.section("6. PAPEL OFENSIVO (ELENCO) & SINERGIA BANCO-CAMPO");
+      w.line(`TIT_banco: ${sAll.titBanco !== null ? sAll.titBanco.toFixed(0) + "%" : "-"} | IGD_banco (Clutch): ${sAll.igdBanco !== null ? sAll.igdBanco.toFixed(0) + "%" : "-"} | IRI_banco (Solo): ${sAll.iriBanco !== null ? sAll.iriBanco.toFixed(0) + "%" : "-"} | SO_banco: ${sAll.soBanco.toFixed(0)}%`);
+      w.mono(`Matriz 2x3: Gol Tit (AssT:${sAll.clutchMat.T.aT}, AssR:${sAll.clutchMat.T.aR}, Solo:${sAll.clutchMat.T.solo}) | Gol Res (AssT:${sAll.clutchMat.R.aT}, AssR:${sAll.clutchMat.R.aR}, Solo:${sAll.clutchMat.R.solo})`);
+      sAll.playersList.slice(0, 12).forEach((p) => {
+        w.mono(`  ${p.nome.padEnd(20)} [${p.cond.padEnd(3)}] | ${p.g}G ${p.a}A (${p.part}) | SO ${p.so.toFixed(0)}% | IPC ${p.ipc >= 0 ? "+" : ""}${p.ipc.toFixed(2)} | TAG ${p.tag.toFixed(0)}%`);
+      });
+
+      // 7. Carta de Controle (4 Métricas por Ciclos de 5 Rodadas)
+      w.section("7. CARTA DE CONTROLE (CICLOS DE 5 RODADAS - 4 METRICAS)");
+      ["golsSof", "golsPro", "tcl", "ppda"].forEach((metricKey) => {
+        const labelMap = { golsSof: "Gols Sofridos", golsPro: "Gols Marcados", tcl: "TCL (%)", ppda: "PPDA" };
+        const parts = [];
+        let prevMu = null;
+        CONTROL_CYCLES.forEach((cyc) => {
+          const vals = [];
+          all.forEach((m) => {
+            const r = Number(m.rodada);
+            const fim = m.scout?.fimPartida;
+            if (r < cyc.min || r > cyc.max || !fim?.meuTime || !fim?.adversario) return;
+            if (metricKey === "golsSof") vals.push(Number(fim.adversario.gols || 0));
+            else if (metricKey === "golsPro") vals.push(Number(fim.meuTime.gols || 0));
+            else if (metricKey === "tcl") {
+              const cg = Number(fim.meuTime.stats?.chutesNoGol || 0);
+              vals.push(cg > 0 ? (Number(fim.meuTime.gols || 0) / cg) * 100 : 0);
+            } else if (metricKey === "ppda") {
+              const ac = Number(fim.meuTime.stats?.desarmes || 0) + Number(fim.meuTime.stats?.interceptacoes || 0) + Number(fim.meuTime.stats?.faltas || 0);
+              if (ac > 0) vals.push(Number(fim.adversario.stats?.passes || 0) / ac);
+            }
+          });
+          if (vals.length > 0) {
+            const mu = vals.reduce((a, b) => a + b, 0) / vals.length;
+            const dp = Math.sqrt(vals.reduce((a, v) => a + Math.pow(v - mu, 2), 0) / vals.length);
+            const dPct = prevMu !== null ? (prevMu > 0 ? ((mu - prevMu) / prevMu) * 100 : 0) : null;
+            prevMu = mu;
+            parts.push(`${cyc.label}(${vals.length}J): ${mu.toFixed(metricKey === "tcl" ? 0 : 2)}+-${dp.toFixed(metricKey === "tcl" ? 0 : 2)}${dPct !== null ? ` [${dPct >= 0 ? "+" : ""}${dPct.toFixed(0)}%]` : ""}`);
+          }
+        });
+        w.mono(`${labelMap[metricKey].padEnd(14)}: ${parts.join(" | ") || "Sem dados"}`);
+      });
+
+      // 8. Log Granular
+      writeGranularLog(w, all, "8. LOG GRANULAR PARTIDA A PARTIDA");
+
+      w.save(`${tempId}_Dossie_Ciclo_R${String(rFirst).padStart(2, "0")}-R${String(rLast).padStart(2, "0")}.pdf`);
+      showToast("Dossiê de Ciclo (PDF) gerado!");
+    }
+
+    function generatePdfBriefingMatchups() {
+      const all = getSeasonMatchesAsc();
+      if (all.length === 0) { showToast("Nenhuma partida registrada nesta temporada."); return; }
+
+      const tempId = getTemporadaDocId();
+      const sAll = calcTeamBundle(all);
+
+      const vitorias = all.filter((m) => {
+        const f = m.scout?.fimPartida;
+        return f && Number(f.meuTime?.gols) > Number(f.adversario?.gols);
+      });
+      const tropecos = all.filter((m) => {
+        const f = m.scout?.fimPartida;
+        return f && Number(f.meuTime?.gols) <= Number(f.adversario?.gols);
+      });
+
+      const sVit = calcTeamBundle(vitorias);
+      const sTrp = calcTeamBundle(tropecos);
+      const w = createPdfWriter();
+
+      w.header(
+        `BRIEFING DE MATCHUPS (PRE-JOGO & DIAGNOSTICO) - ${tempId}`,
+        `Auto-selecao: Todos os ${sAll.jFim} jogos completos da temporada | Quebra automatica: Formacao/Estilo Rival + Vitorias (${sVit.jFim}) vs. Tropecos (${sTrp.jFim}).`
+      );
+
+      // 1. Vitórias vs Tropeços
+      w.section("1. ANATOMIA DO RESULTADO: VITORIAS vs. TROPECOS (EMPATES/DERROTAS)");
+      w.mono(`Amostra     : Vitorias ${sVit.jFim}J (${sVit.gp}GP/${sVit.gc}GC) | Tropecos ${sTrp.jFim}J (${sTrp.e}E ${sTrp.d}D, ${sTrp.gp}GP/${sTrp.gc}GC)`);
+      w.mono(`Posse / IV  : Vitorias ${sVit.posseAvg.toFixed(0)}% / IV ${sVit.ivAvg.toFixed(1)} | Tropecos ${sTrp.posseAvg.toFixed(0)}% / IV ${sTrp.ivAvg.toFixed(1)}`);
+      w.mono(`Eficiencia  : Vitorias Pont ${sVit.funnelMeu.pont.toFixed(0)}% / TCL ${sVit.funnelMeu.tcl.toFixed(0)}% / IBG ${sVit.ibg.toFixed(0)}% | Tropecos Pont ${sTrp.funnelMeu.pont.toFixed(0)}% / TCL ${sTrp.funnelMeu.tcl.toFixed(0)}% / IBG ${sTrp.ibg.toFixed(0)}%`);
+      w.mono(`Pressao/Def : Vitorias PPDA ${sVit.ppdaAvg.toFixed(1)} / IPE ${sVit.ipeAvg.toFixed(2)} / LD ${sVit.ldAvg.toFixed(2)} | Tropecos PPDA ${sTrp.ppdaAvg.toFixed(1)} / IPE ${sTrp.ipeAvg.toFixed(2)} / LD ${sTrp.ldAvg.toFixed(2)}`);
+      w.mono(`Delta 2T    : Vitorias PPDA ${sVit.delta.ppda1.toFixed(1)}->${sVit.delta.ppda2.toFixed(1)} / TCL ${sVit.delta.tcl1.toFixed(0)}%->${sVit.delta.tcl2.toFixed(0)}% | Tropecos PPDA ${sTrp.delta.ppda1.toFixed(1)}->${sTrp.delta.ppda2.toFixed(1)} / TCL ${sTrp.delta.tcl1.toFixed(0)}%->${sTrp.delta.tcl2.toFixed(0)}%`);
+      if (sAll.flags.length) {
+        sAll.flags.forEach((f) => w.line(f, 2, true));
+      }
+
+      // 2. Desempenho por Formação Rival (Agrupado)
+      w.section("2. DESEMPENHO CONTRA FORMACOES RIVAIS (AGRUPADO)");
+      if (sAll.byAdvForm.length === 0) {
+        w.line("Nenhuma formacao adversaria registrada.");
+      } else {
+        sAll.byAdvForm.forEach((af) => {
+          const ap = ((3 * af.v + af.e) / (3 * af.j)) * 100;
+          const dcag = af.dcag / af.j;
+          w.mono(`vs ${af.form.padEnd(10)} | ${af.j}J (${af.v}V-${af.e}E-${af.d}D) | AP ${ap.toFixed(0)}% | Gols ${af.gp}:${af.gc} | DeltaCAG ${dcag >= 0 ? "+" : ""}${dcag.toFixed(1)}`);
+        });
+      }
+
+      // 3. Matriz Completa de Matchups (Nosso Esquema vs Esquema Rival)
+      w.section("3. MATRIZ DETALHADA: NOSSO ESQUEMA vs. ESQUEMA RIVAL");
+      if (sAll.matchups.length === 0) {
+        w.line("Sem combinacoes taticas completas registradas.");
+      } else {
+        sAll.matchups.forEach((c) => {
+          const ap = ((3 * c.v + c.e) / (3 * c.j)) * 100;
+          const dcag = c.dcag / c.j;
+          const tclM = c.cgm > 0 ? (c.gm / c.cgm) * 100 : 0;
+          const tclA = c.cga > 0 ? (c.ga / c.cga) * 100 : 0;
+          const sel = tclM - tclA;
+          w.mono(`${c.label}`);
+          w.mono(`   -> ${c.j}J (${c.v}V-${c.e}E-${c.d}D) | AP ${ap.toFixed(0)}% | DeltaCAG ${dcag >= 0 ? "+" : ""}${dcag.toFixed(1)} | SEL ${sel >= 0 ? "+" : ""}${sel.toFixed(0)}% (TCL ${tclM.toFixed(0)}% vs ${tclA.toFixed(0)}%)`);
+        });
+      }
+
+      // 4. Mapa Espacial nos Tropeços vs Geral
+      w.section("4. VULNERABILIDADE ESPACIAL & CRIACAO (GERAL E TROPECOS)");
+      writeSpatialBlock(w, "Gols Sofridos (Temporada)", sAll.spDf);
+      w.gap(1.5);
+      writeSpatialBlock(w, "Gols Sofridos apenas nos Tropecos", sTrp.spDf);
+      w.gap(1.5);
+      writeSpatialBlock(w, "Gols Marcados (Temporada)", sAll.spOf);
+
+      // 5. Log Granular
+      writeGranularLog(w, all, "5. LOG GRANULAR PARA CRUZAMENTO DE MATCHUPS");
+
+      w.save(`${tempId}_Briefing_Matchups.pdf`);
+      showToast("Briefing de Matchups (PDF) gerado!");
+    }
+
+    function generatePdfRaioXElenco() {
+      const all = getSeasonMatchesAsc();
+      if (all.length === 0) { showToast("Nenhuma partida registrada nesta temporada."); return; }
+
+      const tempId = getTemporadaDocId();
+      const sAll = calcTeamBundle(all);
+      const w = createPdfWriter();
+
+      w.header(
+        `RAIO-X DE ELENCO (ATLETAS, BANCO & CLUTCH) - ${tempId}`,
+        `Auto-selecao: Temporada completa (${sAll.jTotal} jogos | ${sAll.totalGolsEq} gols pro registrados em G/A | ${sAll.playersList.length} atletas com participacao).`
+      );
+
+      // 1. Indicadores de Banco & Sinergia
+      w.section("1. ENGENHARIA DE SUBSTITUICOES & CLUTCH INDEX");
+      w.mono(`SO_banco (Participacao Reservas): ${sAll.soBanco.toFixed(1)}% | IIDS (Impacto Direto 2T): ${sAll.delta.iids.toFixed(1)}% (${sAll.delta.golsRes2T}G Res + ${sAll.delta.assistResTit2T}A Res->Tit em ${sAll.delta.gols2T}G no 2T)`);
+      w.mono(`TIT_banco (Integracao Tatica)   : ${sAll.titBanco !== null ? sAll.titBanco.toFixed(1) + "%" : "-"} | IGD_banco (Clutch/Decisivos): ${sAll.igdBanco !== null ? sAll.igdBanco.toFixed(1) + "%" : "-"} | IRI_banco (Solo): ${sAll.iriBanco !== null ? sAll.iriBanco.toFixed(1) + "%" : "-"}`);
+      w.mono(`Contexto Placar - Reservas: ${sAll.resDec} Decisivo(s) / ${sAll.resMarg} Margem | Titulares: ${sAll.titDec} Decisivo(s) / ${sAll.titMarg} Margem`);
+      w.mono(`Matriz Autoria 2x3: Gol Tit [AssT:${sAll.clutchMat.T.aT}, AssR:${sAll.clutchMat.T.aR}, Solo:${sAll.clutchMat.T.solo}] | Gol Res [AssT:${sAll.clutchMat.R.aT}, AssR:${sAll.clutchMat.R.aR}, Solo:${sAll.clutchMat.R.solo}]`);
+      w.mono(`Sankey por Diades : T->T=${sAll.dyads["T-T"]} | T->R=${sAll.dyads["T-R"]} | R->T=${sAll.dyads["R-T"]} | R->R=${sAll.dyads["R-R"]} | Solo=${sAll.dyads.SOLO} | C_final (76-90+'): ${sAll.cFinal.toFixed(0)}%`);
+
+      // 2. Timeline de Produção (Titulares vs Reservas)
+      w.section("2. PRODUCAO POR JANELA DE 15 MINUTOS (TITULARES vs. RESERVAS)");
+      sAll.bins.forEach((b) => {
+        w.mono(`  ${b.label.padEnd(8)} | Total Pro: ${b.pro} (Titulares: ${b.proT} | Reservas: ${b.proR}) | Sofridos: ${b.sof}`);
+      });
+
+      // 3. Ranking Completo de Papel Ofensivo
+      w.section("3. PAPEL OFENSIVO INDIVIDUAL (SO, IPC, TAG & ZONAS)");
+      if (sAll.playersList.length === 0) {
+        w.line("Nenhum jogador com gol ou assistencia registrado ainda.");
+      } else {
+        sAll.playersList.forEach((p, idx) => {
+          const perfil = p.ipc <= -0.35 ? "Finalizador" : p.ipc >= 0.35 ? "Criador" : "Hibrido";
+          const topZG = Object.entries(p.zG).sort((a, b) => b[1] - a[1]).map(([z, c]) => `Z${z}(${c})`).join(",") || "-";
+          const topZA = Object.entries(p.zA).sort((a, b) => b[1] - a[1]).map(([z, c]) => `Z${z}(${c})`).join(",") || "-";
+          const alert = p.so > 45 ? " [ALERTA SO>45%]" : "";
+          w.line(`${idx + 1}. ${p.nome} [${p.cond} | ${perfil}]${alert}`, 0, true);
+          w.mono(`   Numeros: ${p.g}G + ${p.a}A (${p.part} part) | SO: ${p.so.toFixed(1)}% | IPC: ${p.ipc >= 0 ? "+" : ""}${p.ipc.toFixed(2)} | TAG: ${p.tag.toFixed(0)}% (${p.solo} solo) | T:${p.t}x / R:${p.r}x`);
+          w.mono(`   Zonas  : Gol [${topZG}] | Assist [${topZA}]`);
+        });
+      }
+
+      // 4. Histórico Granular de Participações por Atleta
+      w.section("4. LOG DE PARTICIPACOES EM GOL POR ATLETA");
+      sAll.playersList.forEach((p) => {
+        w.line(`${p.nome} (${p.g}G / ${p.a}A):`, 0, true);
+        p.events.forEach((ev) => w.mono(`  - ${ev}`));
+      });
+
+      w.save(`${tempId}_RaioX_Elenco.pdf`);
+      showToast("Raio-X de Elenco (PDF) gerado!");
+    }
+
+    document.querySelectorAll("[data-pdf-type]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        try {
+          const type = btn.dataset.pdfType;
+          if (type === "ciclo") generatePdfDossieCiclo();
+          else if (type === "matchups") generatePdfBriefingMatchups();
+          else if (type === "elenco") generatePdfRaioXElenco();
+          pdfExportMenu.classList.remove("open");
+          pdfExportToggle.classList.remove("open");
+          pdfExportArrow.textContent = "▾";
+        } catch (err) {
+          console.error("Erro ao gerar PDF:", err);
+          showToast("Erro ao gerar PDF: " + (err.message || "tente novamente."));
+        }
+      });
     });
     // Inicializa dropdowns, G/A e Firebase
     populateTeamSelects();
