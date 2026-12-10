@@ -1032,6 +1032,165 @@
       color: rgba(255, 255, 255, 0.82);
       margin-top: 2px;
     }
+    /* --- Barra de Filtros Globais do Dashboard --- */
+    .dash-filter-bar {
+      background-color: var(--bg-card);
+      border: 1.5px solid var(--border-color);
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .dash-filter-top {
+      display: grid;
+      grid-template-columns: 0.9fr 1.35fr auto;
+      gap: 6px;
+      align-items: end;
+    }
+
+    .dash-filter-field {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .dash-filter-label {
+      font-size: 0.6rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--accent-dim);
+    }
+
+    .dash-filter-select {
+      width: 100%;
+      background-color: var(--bg-input);
+      color: var(--accent);
+      border: 1px solid rgba(0, 229, 195, 0.45);
+      border-radius: 7px;
+      padding: 6px 5px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .dash-filter-select option {
+      background-color: #050d0c;
+      color: var(--accent);
+    }
+
+    .dash-range-pair {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .dash-range-sep {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--accent-dim);
+    }
+
+    .dash-filter-toggle {
+      height: 30px;
+      background-color: var(--bg-input);
+      color: var(--accent);
+      border: 1px solid var(--accent);
+      border-radius: 7px;
+      padding: 0 9px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .dash-filter-toggle.has-active {
+      background-color: var(--accent);
+      color: #000000;
+    }
+
+    .dash-filter-chips {
+      display: flex;
+      gap: 5px;
+      overflow-x: auto;
+      padding-bottom: 1px;
+    }
+
+    .dash-filter-chip {
+      flex: 1;
+      background-color: var(--bg-input);
+      color: var(--accent-dim);
+      border: 1px solid rgba(0, 229, 195, 0.3);
+      border-radius: 6px;
+      padding: 4px 6px;
+      font-size: 0.65rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .dash-filter-chip.active {
+      background-color: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .dash-filter-advanced {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed rgba(0, 229, 195, 0.28);
+    }
+
+    .dash-filter-advanced.open {
+      display: flex;
+    }
+
+    .dash-filter-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .dash-filter-reset {
+      align-self: flex-end;
+      background: transparent;
+      border: 1px solid rgba(255, 92, 119, 0.5);
+      color: var(--danger);
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 0.66rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .dash-collective-badge {
+      display: none;
+      align-self: center;
+      font-size: 0.6rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #ffe599;
+      background-color: rgba(255, 229, 153, 0.12);
+      border: 1px solid rgba(255, 229, 153, 0.4);
+      border-radius: 99px;
+      padding: 2px 8px;
+    }
+
+    .dash-collective-badge.visible {
+      display: inline-block;
+    }
     /* =========================================================================
        [06] BARRA DE NAVEGAÇÃO INFERIOR FIXA
        ========================================================================= */
@@ -1719,6 +1878,78 @@
         <h1>Dashboard</h1>
         <span id="dash-counter" class="connection-pill">0 partidas registradas</span>
       </header>
+
+      <!-- Barra de Filtros Globais -->
+      <div id="dash-filter-bar" class="dash-filter-bar">
+        <div class="dash-filter-top">
+          <div class="dash-filter-field">
+            <label for="dash-filter-temp" class="dash-filter-label">Temp.</label>
+            <select id="dash-filter-temp" class="dash-filter-select"></select>
+          </div>
+
+          <div class="dash-filter-field">
+            <span class="dash-filter-label">Rodadas (De – Até)</span>
+            <div class="dash-range-pair">
+              <select id="dash-filter-r-min" class="dash-filter-select" aria-label="Rodada inicial"></select>
+              <span class="dash-range-sep">–</span>
+              <select id="dash-filter-r-max" class="dash-filter-select" aria-label="Rodada final"></select>
+            </div>
+          </div>
+
+          <button type="button" id="dash-filter-toggle" class="dash-filter-toggle">
+            Filtros <span id="dash-filter-badge">▾</span>
+          </button>
+        </div>
+
+        <div class="dash-filter-chips" aria-label="Atalhos de rodadas">
+          <button type="button" class="dash-filter-chip active" data-range-preset="all">Todas</button>
+          <button type="button" class="dash-filter-chip" data-range-preset="last5">Últimas 5</button>
+          <button type="button" class="dash-filter-chip" data-range-preset="t1">1º Turno</button>
+          <button type="button" class="dash-filter-chip" data-range-preset="t2">2º Turno</button>
+        </div>
+
+        <div id="dash-filter-advanced" class="dash-filter-advanced">
+          <div class="dash-filter-grid">
+            <div class="dash-filter-field">
+              <label for="dash-filter-player" class="dash-filter-label">Jogador (Nosso)</label>
+              <select id="dash-filter-player" class="dash-filter-select">
+                <option value="ALL">Todos</option>
+              </select>
+            </div>
+
+            <div class="dash-filter-field">
+              <label for="dash-filter-result" class="dash-filter-label">Resultado</label>
+              <select id="dash-filter-result" class="dash-filter-select">
+                <option value="ALL">Todos</option>
+                <option value="V">Vitórias</option>
+                <option value="E">Empates</option>
+                <option value="D">Derrotas</option>
+              </select>
+            </div>
+
+            <div class="dash-filter-field">
+              <label for="dash-filter-style" class="dash-filter-label">Nosso Estilo</label>
+              <select id="dash-filter-style" class="dash-filter-select">
+                <option value="ALL">Todos</option>
+                <option value="Posse de bola">Posse de bola</option>
+                <option value="Contra-ataque">Contra-ataque</option>
+                <option value="Contra-ataque rápido">Contra-ataque rápido</option>
+                <option value="Por fora">Por fora</option>
+                <option value="Passe longo">Passe longo</option>
+              </select>
+            </div>
+
+            <div class="dash-filter-field">
+              <label for="dash-filter-adv-form" class="dash-filter-label">Formação Rival</label>
+              <select id="dash-filter-adv-form" class="dash-filter-select">
+                <option value="ALL">Todas</option>
+              </select>
+            </div>
+          </div>
+
+          <button type="button" id="dash-filter-reset" class="dash-filter-reset">Limpar Filtros</button>
+        </div>
+      </div>
 
       <!-- 1.1 Mapa de Calor Vetorial (Zonas 1 a 18) -->
       <div id="dash-spatial-card" class="dash-card">
@@ -6392,8 +6623,348 @@
         <div>${diag.join("<br>")}</div>
       `;
     }
+    /* -----------------------------------------------------------------------
+       [8.21] FILTROS GLOBAIS DO DASHBOARD
+       ----------------------------------------------------------------------- */
+    const dashFilterTemp = document.getElementById("dash-filter-temp");
+    const dashFilterRMin = document.getElementById("dash-filter-r-min");
+    const dashFilterRMax = document.getElementById("dash-filter-r-max");
+    const dashFilterToggle = document.getElementById("dash-filter-toggle");
+    const dashFilterBadge = document.getElementById("dash-filter-badge");
+    const dashFilterAdvanced = document.getElementById("dash-filter-advanced");
+    const dashFilterPlayer = document.getElementById("dash-filter-player");
+    const dashFilterResult = document.getElementById("dash-filter-result");
+    const dashFilterStyle = document.getElementById("dash-filter-style");
+    const dashFilterAdvForm = document.getElementById("dash-filter-adv-form");
+    const dashFilterReset = document.getElementById("dash-filter-reset");
+
+    const dashFilters = {
+      rMin: 1,
+      rMax: 38,
+      player: "ALL",
+      result: "ALL",
+      style: "ALL",
+      advForm: "ALL"
+    };
+
+    function initDashboardFiltersUI() {
+      dashFilterTemp.innerHTML = "";
+      for (let i = 1; i <= 50; i++) {
+        const opt = document.createElement("option");
+        opt.value = String(i);
+        opt.textContent = `T${String(i).padStart(2, "0")}`;
+        dashFilterTemp.appendChild(opt);
+      }
+      dashFilterTemp.value = selectTemporada.value;
+
+      dashFilterRMin.innerHTML = "";
+      dashFilterRMax.innerHTML = "";
+      for (let r = 1; r <= 38; r++) {
+        const o1 = document.createElement("option");
+        o1.value = String(r);
+        o1.textContent = `R${r}`;
+        dashFilterRMin.appendChild(o1);
+
+        const o2 = document.createElement("option");
+        o2.value = String(r);
+        o2.textContent = `R${r}`;
+        dashFilterRMax.appendChild(o2);
+      }
+      dashFilterRMin.value = "1";
+      dashFilterRMax.value = "38";
+
+      // Injeta badge "Visão Coletiva" nos 4 gráficos agregados
+      ["dash-funnel-card", "dash-delta-card", "dash-matchup-card", "dash-control-card"].forEach((id) => {
+        const head = document.querySelector(`#${id} .dash-card-head`);
+        if (head && !head.querySelector(".dash-collective-badge")) {
+          const badge = document.createElement("span");
+          badge.className = "dash-collective-badge";
+          badge.textContent = "Visão Coletiva (ignora filtro de jogador)";
+          head.appendChild(badge);
+        }
+      });
+    }
+
+    function populateDynamicFilterOptions(snapshot) {
+      const playersSet = new Set();
+      const advFormsSet = new Set();
+
+      if (snapshot) {
+        snapshot.forEach((docSnap) => {
+          const d = docSnap.data();
+          const formAdv = d.adversario?.taticaInicial?.formacao;
+          if (formAdv && formAdv !== "Não detectado") advFormsSet.add(formAdv);
+
+          if (Array.isArray(d.gols)) {
+            d.gols.forEach((g) => {
+              if (g.time !== "meuTime") return;
+              if (g.marcador) playersSet.add(g.marcador);
+              if (g.temAssistencia && g.assistente) playersSet.add(g.assistente);
+            });
+          }
+        });
+      }
+
+      const prevPlayer = dashFilters.player;
+      dashFilterPlayer.innerHTML = `<option value="ALL">Todos</option>`;
+      Array.from(playersSet).sort((a, b) => a.localeCompare(b)).forEach((nome) => {
+        const opt = document.createElement("option");
+        opt.value = nome;
+        opt.textContent = nome;
+        dashFilterPlayer.appendChild(opt);
+      });
+      dashFilters.player = playersSet.has(prevPlayer) ? prevPlayer : "ALL";
+      dashFilterPlayer.value = dashFilters.player;
+
+      const prevForm = dashFilters.advForm;
+      dashFilterAdvForm.innerHTML = `<option value="ALL">Todas</option>`;
+      Array.from(advFormsSet).sort().forEach((f) => {
+        const opt = document.createElement("option");
+        opt.value = f;
+        opt.textContent = f;
+        dashFilterAdvForm.appendChild(opt);
+      });
+      dashFilters.advForm = advFormsSet.has(prevForm) ? prevForm : "ALL";
+      dashFilterAdvForm.value = dashFilters.advForm;
+    }
+
+    function matchHasPlayerEvent(matchData, playerName) {
+      if (!playerName || playerName === "ALL" || !Array.isArray(matchData.gols)) return false;
+      return matchData.gols.some(
+        (g) => g.time === "meuTime" && (g.marcador === playerName || (g.temAssistencia && g.assistente === playerName))
+      );
+    }
+
+    function buildFilteredSnapshots(snapshot) {
+      if (!snapshot) {
+        const empty = { size: 0, forEach: () => {} };
+        return { matchSnap: empty, eventSnap: empty };
+      }
+
+      const matchedDocs = [];
+      snapshot.forEach((docSnap) => {
+        const d = docSnap.data();
+        const r = Number(d.rodada || 0);
+        if (r < dashFilters.rMin || r > dashFilters.rMax) return;
+
+        if (dashFilters.style !== "ALL" && d.meuTime?.taticaInicial?.estilo !== dashFilters.style) return;
+        if (dashFilters.advForm !== "ALL" && d.adversario?.taticaInicial?.formacao !== dashFilters.advForm) return;
+
+        if (dashFilters.result !== "ALL") {
+          const fim = d.scout?.fimPartida;
+          if (!fim || fim.meuTime?.gols == null || fim.adversario?.gols == null) return;
+          const gm = Number(fim.meuTime.gols);
+          const ga = Number(fim.adversario.gols);
+          const res = gm > ga ? "V" : gm === ga ? "E" : "D";
+          if (res !== dashFilters.result) return;
+        }
+
+        matchedDocs.push({ id: docSnap.id, data: () => d });
+      });
+
+      const matchSnap = {
+        size: matchedDocs.length,
+        forEach: (cb) => matchedDocs.forEach(cb)
+      };
+
+      if (dashFilters.player === "ALL") {
+        return { matchSnap, eventSnap: matchSnap };
+      }
+
+      const p = dashFilters.player;
+      const eventDocs = matchedDocs.map((item) => {
+        const orig = item.data();
+        const filteredGols = Array.isArray(orig.gols)
+          ? orig.gols.filter((g) => g.time === "meuTime" && (g.marcador === p || (g.temAssistencia && g.assistente === p)))
+          : [];
+        return { id: item.id, data: () => ({ ...orig, gols: filteredGols }) };
+      });
+
+      const eventSnap = {
+        size: eventDocs.length,
+        forEach: (cb) => eventDocs.forEach(cb)
+      };
+
+      return { matchSnap, eventSnap };
+    }
+
+    function updateFilterBadgeUI() {
+      let activeCount = 0;
+      if (dashFilters.player !== "ALL") activeCount++;
+      if (dashFilters.result !== "ALL") activeCount++;
+      if (dashFilters.style !== "ALL") activeCount++;
+      if (dashFilters.advForm !== "ALL") activeCount++;
+
+      dashFilterToggle.classList.toggle("has-active", activeCount > 0);
+      dashFilterBadge.textContent = activeCount > 0 ? `(${activeCount})` : "▾";
+
+      document.querySelectorAll(".dash-collective-badge").forEach((el) => {
+        el.classList.toggle("visible", dashFilters.player !== "ALL");
+      });
+    }
+
+    function applyDashboardFilters() {
+      updateFilterBadgeUI();
+      const { matchSnap, eventSnap } = buildFilteredSnapshots(lastMatchesSnapshot);
+
+      // 5 gráficos de eventos (respeitam filtro de Jogador)
+      renderSpatialHeatmap(eventSnap);
+      renderSpatialSankey(eventSnap);
+      renderTimeline15(eventSnap);
+      renderOffensiveRoleMap(eventSnap);
+      renderBenchSynergyClutch(matchSnap); // filtra jogador internamente preservando placar real
+
+      // 2 gráficos de dispersão (visão coletiva + destaque visual no jogador)
+      renderPossessionMatrix(matchSnap);
+      renderPressureRadar(matchSnap);
+
+      // 4 gráficos agregados coletivos (sem viés de sobrevivência)
+      renderFunnelConstruction(matchSnap);
+      renderIntervalDelta(matchSnap);
+      renderMatchupHeatmap(matchSnap);
+      renderControlChart(matchSnap);
+
+      // Atualiza contador e lista de partidas
+      const tempId = getTemporadaDocId();
+      const totalSeason = lastMatchesSnapshot ? lastMatchesSnapshot.size : 0;
+      const counterEl = document.getElementById("dash-counter");
+      counterEl.textContent =
+        matchSnap.size === totalSeason
+          ? `${tempId} • ${totalSeason} ${totalSeason === 1 ? "partida registrada" : "partidas registradas"}`
+          : `${tempId} • ${matchSnap.size} de ${totalSeason} partidas no filtro`;
+
+      const listEl = document.getElementById("match-list");
+      if (matchSnap.size === 0) {
+        listEl.innerHTML = `<div class="dash-empty">Nenhuma partida encontrada para os filtros selecionados.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = "";
+      matchSnap.forEach((docSnap) => {
+        const data = docSnap.data();
+        const meuNome = data.meuTime?.nome || "Cruzeiro";
+        const advNome = data.adversario?.nome || "Adversário";
+        const meuTat = data.meuTime?.taticaInicial;
+        const advTat = data.adversario?.taticaInicial;
+        const resumoMeu = meuTat ? `${meuTat.formacao} (${meuTat.estilo})` : "—";
+        const resumoAdv = advTat ? `${advTat.formacao} (${advTat.estilo})` : "—";
+        const scoutFim = data.scout?.fimPartida;
+        const scoutHT = data.scout?.primeiroTempo;
+        const placarStr = scoutFim
+          ? `${scoutFim.meuTime.gols} × ${scoutFim.adversario.gols}`
+          : scoutHT
+            ? `${scoutHT.meuTime.gols} × ${scoutHT.adversario.gols} (INT)`
+            : "×";
+
+        const item = document.createElement("div");
+        item.className = "match-item";
+        item.innerHTML = `
+          <div class="match-item-top">
+            <span>${data.rodada ? `${data.rodada}º • ` : ""}${meuNome} ${placarStr} ${advNome}</span>
+            <span>${data.dataLocal || ""}</span>
+          </div>
+          <div class="match-item-meta">
+            ${meuNome}: ${resumoMeu}<br />
+            ${advNome}: ${resumoAdv}
+          </div>
+        `;
+        listEl.appendChild(item);
+      });
+    }
+
+    // Eventos da barra de filtros
+    dashFilterTemp.addEventListener("change", () => {
+      selectTemporada.value = dashFilterTemp.value;
+      localStorage.setItem(STORAGE_KEY_TEMPORADA, dashFilterTemp.value);
+      if (db) subscribeMatches();
+    });
+
+    dashFilterRMin.addEventListener("change", () => {
+      dashFilters.rMin = Number(dashFilterRMin.value);
+      if (dashFilters.rMin > dashFilters.rMax) {
+        dashFilters.rMax = dashFilters.rMin;
+        dashFilterRMax.value = String(dashFilters.rMax);
+      }
+      document.querySelectorAll(".dash-filter-chip").forEach((c) => c.classList.remove("active"));
+      applyDashboardFilters();
+    });
+
+    dashFilterRMax.addEventListener("change", () => {
+      dashFilters.rMax = Number(dashFilterRMax.value);
+      if (dashFilters.rMax < dashFilters.rMin) {
+        dashFilters.rMin = dashFilters.rMax;
+        dashFilterRMin.value = String(dashFilters.rMin);
+      }
+      document.querySelectorAll(".dash-filter-chip").forEach((c) => c.classList.remove("active"));
+      applyDashboardFilters();
+    });
+
+    document.querySelectorAll(".dash-filter-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        const preset = chip.dataset.rangePreset;
+        document.querySelectorAll(".dash-filter-chip").forEach((c) => c.classList.toggle("active", c === chip));
+
+        if (preset === "all") {
+          dashFilters.rMin = 1;
+          dashFilters.rMax = 38;
+        } else if (preset === "t1") {
+          dashFilters.rMin = 1;
+          dashFilters.rMax = 19;
+        } else if (preset === "t2") {
+          dashFilters.rMin = 20;
+          dashFilters.rMax = 38;
+        } else if (preset === "last5") {
+          let maxR = 1;
+          if (lastMatchesSnapshot) {
+            lastMatchesSnapshot.forEach((docSnap) => {
+              maxR = Math.max(maxR, Number(docSnap.data().rodada || 1));
+            });
+          }
+          dashFilters.rMax = maxR;
+          dashFilters.rMin = Math.max(1, maxR - 4);
+        }
+
+        dashFilterRMin.value = String(dashFilters.rMin);
+        dashFilterRMax.value = String(dashFilters.rMax);
+        applyDashboardFilters();
+      });
+    });
+
+    dashFilterToggle.addEventListener("click", () => {
+      dashFilterAdvanced.classList.toggle("open");
+    });
+
+    [dashFilterPlayer, dashFilterResult, dashFilterStyle, dashFilterAdvForm].forEach((sel) => {
+      sel.addEventListener("change", () => {
+        dashFilters.player = dashFilterPlayer.value;
+        dashFilters.result = dashFilterResult.value;
+        dashFilters.style = dashFilterStyle.value;
+        dashFilters.advForm = dashFilterAdvForm.value;
+        applyDashboardFilters();
+      });
+    });
+
+    dashFilterReset.addEventListener("click", () => {
+      dashFilters.rMin = 1;
+      dashFilters.rMax = 38;
+      dashFilters.player = "ALL";
+      dashFilters.result = "ALL";
+      dashFilters.style = "ALL";
+      dashFilters.advForm = "ALL";
+      dashFilterRMin.value = "1";
+      dashFilterRMax.value = "38";
+      dashFilterPlayer.value = "ALL";
+      dashFilterResult.value = "ALL";
+      dashFilterStyle.value = "ALL";
+      dashFilterAdvForm.value = "ALL";
+      document.querySelectorAll(".dash-filter-chip").forEach((c) =>
+        c.classList.toggle("active", c.dataset.rangePreset === "all")
+      );
+      applyDashboardFilters();
+    });
     // Inicializa dropdowns, G/A e Firebase
     populateTeamSelects();
+    initDashboardFiltersUI();
     renderGoalsGrid();
     initFirebase();
   </script>
