@@ -1469,12 +1469,12 @@
 
     function cropRoiToDataUrl(img, roi, options = {}) {
       const {
-        scale = 3,
+        scale = 2.8,
         insetX = 0,
         insetY = 0,
-        padding = 18,
+        padding = 0,
         invert = false,
-        threshold = null
+        contrast = 175
       } = options;
 
       const rawX = img.naturalWidth * roi.x;
@@ -1494,30 +1494,17 @@
       canvas.width = drawW + padding * 2;
       canvas.height = drawH + padding * 2;
 
-      const ctx = canvas.getContext("2d", { willReadFrequently: true });
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      const ctx = canvas.getContext("2d");
+      if (padding > 0) {
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
 
       ctx.imageSmoothingEnabled = true;
-      if (threshold === null) {
-        ctx.filter = "grayscale(100%) contrast(175%)";
-      }
+      ctx.filter = invert
+        ? `grayscale(100%) invert(100%) contrast(${contrast}%)`
+        : `grayscale(100%) contrast(${contrast}%)`;
       ctx.drawImage(img, sx, sy, sw, sh, padding, padding, drawW, drawH);
-
-      if (threshold !== null) {
-        const imgData = ctx.getImageData(padding, padding, drawW, drawH);
-        const d = imgData.data;
-        for (let i = 0; i < d.length; i += 4) {
-          const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-          const isInk = invert ? lum >= threshold : lum < threshold;
-          const v = isInk ? 0 : 255;
-          d[i] = v;
-          d[i + 1] = v;
-          d[i + 2] = v;
-          d[i + 3] = 255;
-        }
-        ctx.putImageData(imgData, padding, padding);
-      }
 
       const dataUrl = canvas.toDataURL("image/png");
       canvas.width = 0;
@@ -1529,11 +1516,11 @@
       const img = await loadImageElement(objectUrl);
 
       statusEl.textContent = "Lendo formação...";
-      const cropFormacao = cropRoiToDataUrl(img, TACTICAL_ROIS.formacao, { scale: 2.5, padding: 10 });
+      const cropFormacao = cropRoiToDataUrl(img, TACTICAL_ROIS.formacao, { scale: 2.5, padding: 0 });
       const resFormacao = await Tesseract.recognize(cropFormacao, "eng");
 
       statusEl.textContent = "Lendo estilo...";
-      const cropEstilo = cropRoiToDataUrl(img, TACTICAL_ROIS.estilo, { scale: 2.5, padding: 10 });
+      const cropEstilo = cropRoiToDataUrl(img, TACTICAL_ROIS.estilo, { scale: 2.5, padding: 0 });
       const resEstilo = await Tesseract.recognize(cropEstilo, "por+eng");
 
       const rawFormacao = (resFormacao?.data?.text || "").trim();
@@ -1559,22 +1546,32 @@
       return parseInt(digits, 10);
     }
 
+    async function recognizeNumberCell(worker, dataUrl) {
+      await worker.setParameters({ tessedit_pageseg_mode: "7" });
+      let res = await worker.recognize(dataUrl);
+      let val = parseScoutNumber(res?.data?.text);
+
+      // Resgate automático para dígito isolado (0, 1, 5...) se PSM 7 retornar vazio
+      if (val === null) {
+        await worker.setParameters({ tessedit_pageseg_mode: "10" });
+        res = await worker.recognize(dataUrl);
+        val = parseScoutNumber(res?.data?.text);
+      }
+      return val;
+    }
+
     async function extractScoutSlot(objectUrl, slot, statusEl) {
       const img = await loadImageElement(objectUrl);
       statusEl.textContent = "Iniciando OCR...";
 
-      const worker = await Tesseract.createWorker("por");
+      const worker = await Tesseract.createWorker("eng");
       try {
-        // 1. Detecta lado do meu time e momento (Intervalo / Fim de jogo)
+        // 1. Cabeçalho: lado do meu time e momento (Intervalo / Fim de jogo)
         statusEl.textContent = "Lendo cabeçalho...";
-        const cropNomeEsq = cropRoiToDataUrl(img, SCOUT_ROIS.nomeEsq, {
-          scale: 2.4, padding: 12, invert: true, threshold: 145
-        });
+        const cropNomeEsq = cropRoiToDataUrl(img, SCOUT_ROIS.nomeEsq, { scale: 2.2, padding: 0 });
         const resNomeEsq = await worker.recognize(cropNomeEsq);
 
-        const cropMomento = cropRoiToDataUrl(img, SCOUT_ROIS.momento, {
-          scale: 2.5, padding: 12, invert: false, threshold: 135
-        });
+        const cropMomento = cropRoiToDataUrl(img, SCOUT_ROIS.momento, { scale: 2.5, padding: 0 });
         const resMomento = await worker.recognize(cropMomento);
 
         const textoEsq = normalizeText(resNomeEsq?.data?.text);
@@ -1587,26 +1584,24 @@
         else if (rawMomento.includes("fim")) momentoDetectado = "Fim de jogo";
         else if (resMomento?.data?.text?.trim()) momentoDetectado = resMomento.data.text.trim();
 
-        // 2. Modo palavra/token único (PSM 8) só com números e %
+        // 2. Restringe OCR para números e %
         await worker.setParameters({
           tessedit_char_whitelist: "0123456789%",
-          tessedit_pageseg_mode: "8"
+          tessedit_pageseg_mode: "7"
         });
 
-        // 3. Placar (texto preto no fundo amarelo — corta bordas escuras com inset)
+        // 3. Placar (texto preto no fundo amarelo — corta bordas escuras do quadrado)
         statusEl.textContent = "Lendo placar...";
-        const placarOpts = { scale: 3.5, insetX: 0.16, insetY: 0.12, padding: 22, invert: false, threshold: 135 };
-        const resPlacarEsq = await worker.recognize(cropRoiToDataUrl(img, SCOUT_ROIS.placarEsq, placarOpts));
-        const resPlacarDir = await worker.recognize(cropRoiToDataUrl(img, SCOUT_ROIS.placarDir, placarOpts));
-        const golsEsq = parseScoutNumber(resPlacarEsq?.data?.text);
-        const golsDir = parseScoutNumber(resPlacarDir?.data?.text);
+        const placarOpts = { scale: 3, insetX: 0.14, insetY: 0.10, padding: 10, invert: false, contrast: 200 };
+        const golsEsq = await recognizeNumberCell(worker, cropRoiToDataUrl(img, SCOUT_ROIS.placarEsq, placarOpts));
+        const golsDir = await recognizeNumberCell(worker, cropRoiToDataUrl(img, SCOUT_ROIS.placarDir, placarOpts));
 
-        // 4. 13 linhas da tabela (texto branco no fundo azul — inverte, binariza e corta linhas amarelas)
+        // 4. 13 linhas da tabela (texto branco no fundo azul -> invertido suave p/ preto no branco)
         const statsEsq = {};
         const statsDir = {};
         const fatiaAlturaEsq = SCOUT_ROIS.numEsq.h / 13;
         const fatiaAlturaDir = SCOUT_ROIS.numDir.h / 13;
-        const statOpts = { scale: 3.5, insetX: 0.08, insetY: 0.14, padding: 20, invert: true, threshold: 155 };
+        const statOpts = { scale: 3.2, insetX: 0, insetY: 0.06, padding: 8, invert: true, contrast: 200 };
 
         for (let i = 0; i < 13; i++) {
           statusEl.textContent = `Lendo stats ${i + 1}/13`;
@@ -1625,11 +1620,8 @@
             h: fatiaAlturaDir
           };
 
-          const resE = await worker.recognize(cropRoiToDataUrl(img, roiEsq, statOpts));
-          const resD = await worker.recognize(cropRoiToDataUrl(img, roiDir, statOpts));
-
-          statsEsq[key] = parseScoutNumber(resE?.data?.text);
-          statsDir[key] = parseScoutNumber(resD?.data?.text);
+          statsEsq[key] = await recognizeNumberCell(worker, cropRoiToDataUrl(img, roiEsq, statOpts));
+          statsDir[key] = await recognizeNumberCell(worker, cropRoiToDataUrl(img, roiDir, statOpts));
         }
 
         if (slot === "primeiroTempo" && momentoDetectado === "Fim de jogo") {
