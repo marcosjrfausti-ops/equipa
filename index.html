@@ -664,6 +664,73 @@
     .dash-card.mode-def .dash-card-title {
       color: var(--opp);
     }
+    /* --- 1.2 Diagrama de Fluxo Espacial (Sankey + Díades T/R) --- */
+    .dash-dyad-switch {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 5px;
+    }
+
+    .dash-dyad-btn {
+      background-color: var(--bg-input);
+      color: var(--accent-dim);
+      border: 1px solid rgba(0, 229, 195, 0.35);
+      border-radius: 7px;
+      padding: 6px 2px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+    }
+
+    .dash-dyad-btn.active {
+      background-color: var(--accent);
+      border-color: var(--accent);
+      color: #000000;
+    }
+
+    .sankey-wrap {
+      width: 100%;
+      background-color: var(--bg-input);
+      border: 1px solid rgba(0, 229, 195, 0.25);
+      border-radius: 10px;
+      padding: 10px 6px 6px;
+      overflow: hidden;
+    }
+
+    .sankey-col-heads {
+      display: flex;
+      justify-content: space-between;
+      padding: 0 6px 6px;
+      font-size: 0.62rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--accent-dim);
+    }
+
+    .sankey-svg {
+      width: 100%;
+      display: block;
+    }
+
+    .sankey-link {
+      fill: none;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+
+    .sankey-link:hover,
+    .sankey-link.selected {
+      opacity: 0.95 !important;
+    }
+
+    .sankey-empty {
+      text-align: center;
+      padding: 22px 10px;
+      font-size: 0.74rem;
+      color: var(--accent-dim);
+    }
 
     .dash-layer-switch {
       display: grid;
@@ -1522,6 +1589,33 @@
 
         <div id="dash-zone-inspector" class="dash-zone-inspector">
           Toque em qualquer zona do campo para ver <strong>C<sub>gol</sub></strong>, <strong>C<sub>assist</sub></strong> e <strong>R<sub>solo</sub></strong>.
+        </div>
+      </div>
+      <!-- 1.2 Diagrama de Fluxo de Conexão Espacial (Sankey de Zonas) -->
+      <div id="dash-sankey-card" class="dash-card">
+        <div class="dash-card-head">
+          <div class="dash-card-title">Fluxo Espacial (Sankey) • Zonas 1–18</div>
+          <div class="dash-dyad-switch" aria-label="Filtrar por díade Titular/Reserva">
+            <button type="button" class="dash-dyad-btn active" data-dyad="ALL">Todos</button>
+            <button type="button" class="dash-dyad-btn" data-dyad="T-T">T → T</button>
+            <button type="button" class="dash-dyad-btn" data-dyad="T-R">T → R</button>
+            <button type="button" class="dash-dyad-btn" data-dyad="R-T">R → T</button>
+            <button type="button" class="dash-dyad-btn" data-dyad="R-R">R → R</button>
+          </div>
+        </div>
+
+        <div id="dash-sankey-kpis" class="dash-kpi-strip"></div>
+
+        <div class="sankey-wrap">
+          <div class="sankey-col-heads">
+            <span>Origem (Assistência)</span>
+            <span>Destino (Gol)</span>
+          </div>
+          <div id="dash-sankey-canvas"></div>
+        </div>
+
+        <div id="dash-sankey-inspector" class="dash-zone-inspector">
+          Toque em um fluxo para inspecionar <strong>W(z<sub>a</sub> → z<sub>g</sub>)</strong> e <strong>ΔFaixa</strong>.
         </div>
       </div>
       <div id="match-list" class="match-list">
@@ -2879,6 +2973,7 @@
           lastMatchesSnapshot = snapshot;
           syncRodadaWithDatabase(snapshot);
           renderSpatialHeatmap(snapshot);
+          renderSpatialSankey(snapshot);
 
           const listEl = document.getElementById("match-list");
           const counterEl = document.getElementById("dash-counter");
@@ -3722,6 +3817,232 @@
         dashZoneInspector.innerHTML = totalGols > 0
           ? `Toque em qualquer zona do campo para inspecionar <strong>C<sub>gol</sub></strong>, <strong>C<sub>assist</sub></strong> e <strong>R<sub>solo</sub></strong>.`
           : `Nenhum gol ${isDef ? "sofrido" : "marcado"} com zona registrada nesta temporada ainda.`;
+      }
+    }
+    /* -----------------------------------------------------------------------
+       [8.12] DASHBOARD 1.2: DIAGRAMA SANKEY DE ZONAS + FILTRO DE DÍADE (T/R)
+       ----------------------------------------------------------------------- */
+    const dashSankeyKpis = document.getElementById("dash-sankey-kpis");
+    const dashSankeyCanvas = document.getElementById("dash-sankey-canvas");
+    const dashSankeyInspector = document.getElementById("dash-sankey-inspector");
+
+    let activeSankeyDyad = "ALL"; // "ALL" | "T-T" | "T-R" | "R-T" | "R-R"
+    let selectedSankeyKey = null;
+
+    document.querySelectorAll(".dash-dyad-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeSankeyDyad = btn.dataset.dyad;
+        selectedSankeyKey = null;
+        document.querySelectorAll(".dash-dyad-btn").forEach((b) =>
+          b.classList.toggle("active", b.dataset.dyad === activeSankeyDyad)
+        );
+        renderSpatialSankey(lastMatchesSnapshot);
+      });
+    });
+
+    function getZoneFaixa(zoneNum) {
+      return Math.ceil(Number(zoneNum) / 3); // Faixa 1 (1-3) até Faixa 6 (16-18)
+    }
+
+    function renderSpatialSankey(snapshot) {
+      const gols = [];
+      if (snapshot) {
+        snapshot.forEach((docSnap) => {
+          const d = docSnap.data();
+          if (Array.isArray(d.gols)) {
+            d.gols.forEach((g) => {
+              if (g.time !== "meuTime" || !g.zonaGol) return;
+
+              if (activeSankeyDyad !== "ALL") {
+                const [reqA, reqG] = activeSankeyDyad.split("-");
+                if (!g.temAssistencia || g.statusAssistente !== reqA || g.statusMarcador !== reqG) {
+                  return;
+                }
+              }
+              gols.push(g);
+            });
+          }
+        });
+      }
+
+      const totalGols = gols.length;
+      const soloCount = gols.filter((g) => !g.temAssistencia || !g.zonaAssistencia).length;
+
+      // Calcula corredores W(za -> zg) e Delta Faixa médio
+      const flowsMap = new Map();
+      let somaDeltaFaixa = 0;
+      let qtdComAssist = 0;
+
+      gols.forEach((g) => {
+        const zg = Number(g.zonaGol);
+        const isSolo = !g.temAssistencia || !g.zonaAssistencia;
+        const srcKey = isSolo ? "SOLO" : `Z${Number(g.zonaAssistencia)}`;
+        const dstKey = `Z${zg}`;
+        const flowKey = `${srcKey}->${dstKey}`;
+
+        const deltaFaixa = isSolo ? null : getZoneFaixa(zg) - getZoneFaixa(Number(g.zonaAssistencia));
+        if (deltaFaixa !== null) {
+          somaDeltaFaixa += deltaFaixa;
+          qtdComAssist++;
+        }
+
+        if (!flowsMap.has(flowKey)) {
+          flowsMap.set(flowKey, {
+            key: flowKey,
+            src: srcKey,
+            dst: dstKey,
+            isSolo,
+            za: isSolo ? null : Number(g.zonaAssistencia),
+            zg,
+            deltaFaixa,
+            weight: 0
+          });
+        }
+        flowsMap.get(flowKey).weight++;
+      });
+
+      const flows = Array.from(flowsMap.values()).sort((a, b) => b.weight - a.weight);
+      const mediaDelta = qtdComAssist > 0 ? (somaDeltaFaixa / qtdComAssist).toFixed(1) : "—";
+      const deltaFmt = mediaDelta !== "—" && Number(mediaDelta) > 0 ? `+${mediaDelta}` : mediaDelta;
+
+      dashSankeyKpis.innerHTML = `
+        <div class="dash-kpi-box">
+          <div class="dash-kpi-val">${totalGols}</div>
+          <div class="dash-kpi-lbl">Gols no Filtro</div>
+        </div>
+        <div class="dash-kpi-box">
+          <div class="dash-kpi-val">${deltaFmt}</div>
+          <div class="dash-kpi-lbl">ΔFaixa Médio</div>
+        </div>
+        <div class="dash-kpi-box">
+          <div class="dash-kpi-val">${totalGols ? Math.round((soloCount / totalGols) * 100) : 0}%</div>
+          <div class="dash-kpi-lbl">Sem Assist.</div>
+        </div>
+      `;
+
+      if (flows.length === 0) {
+        dashSankeyCanvas.innerHTML = `<div class="sankey-empty">Nenhum fluxo registrado para o filtro <strong>${activeSankeyDyad === "ALL" ? "Todos" : activeSankeyDyad.replace("-", " → ")}</strong>.</div>`;
+        dashSankeyInspector.innerHTML = `Sem dados suficientes para exibir conexões espaciais neste filtro.`;
+        return;
+      }
+
+      // Agrupa nós da esquerda (origem) e direita (destino)
+      const leftTotals = new Map();
+      const rightTotals = new Map();
+      flows.forEach((f) => {
+        leftTotals.set(f.src, (leftTotals.get(f.src) || 0) + f.weight);
+        rightTotals.set(f.dst, (rightTotals.get(f.dst) || 0) + f.weight);
+      });
+
+      const sortNodes = (entries) =>
+        entries.sort((a, b) => {
+          if (a[0] === "SOLO") return 1;
+          if (b[0] === "SOLO") return -1;
+          return b[1] - a[1];
+        });
+
+      const leftNodes = sortNodes(Array.from(leftTotals.entries()));
+      const rightNodes = sortNodes(Array.from(rightTotals.entries()));
+
+      // Dimensões dinâmicas do SVG Sankey
+      const svgW = 320;
+      const nodeW = 54;
+      const padY = 8;
+      const gap = 8;
+      const maxCols = Math.max(leftNodes.length, rightNodes.length);
+      const minH = 190;
+      const svgH = Math.max(minH, maxCols * 28 + padY * 2);
+
+      const layoutColumn = (nodes, xPos) => {
+        const totalGap = gap * Math.max(0, nodes.length - 1);
+        const availH = svgH - padY * 2 - totalGap;
+        const unit = availH / totalGols;
+        let y = padY;
+        const map = new Map();
+        nodes.forEach(([id, total]) => {
+          const h = Math.max(16, total * unit);
+          map.set(id, { id, total, x: xPos, y, h, offset: 0 });
+          y += h + gap;
+        });
+        return map;
+      };
+
+      const leftMap = layoutColumn(leftNodes, 4);
+      const rightMap = layoutColumn(rightNodes, svgW - nodeW - 4);
+      const realH = Math.max(
+        svgH,
+        ...Array.from(leftMap.values()).map((n) => n.y + n.h + padY),
+        ...Array.from(rightMap.values()).map((n) => n.y + n.h + padY)
+      );
+
+      let pathsHtml = "";
+      flows.forEach((f) => {
+        const src = leftMap.get(f.src);
+        const dst = rightMap.get(f.dst);
+        const strokeW = Math.max(2.5, Math.min(src.h, dst.h) * (f.weight / Math.max(src.total, dst.total)));
+
+        const y1 = src.y + src.offset + (src.h * (f.weight / src.total)) / 2;
+        const y2 = dst.y + dst.offset + (dst.h * (f.weight / dst.total)) / 2;
+        src.offset += src.h * (f.weight / src.total);
+        dst.offset += dst.h * (f.weight / dst.total);
+
+        const x1 = src.x + nodeW;
+        const x2 = dst.x;
+        const cx = (x1 + x2) / 2;
+
+        const isSel = selectedSankeyKey === f.key;
+        const color = f.isSolo ? "#ff9800" : "#00e5c3";
+        const op = selectedSankeyKey ? (isSel ? "0.95" : "0.18") : "0.52";
+
+        pathsHtml += `<path class="sankey-link ${isSel ? "selected" : ""}" data-flow-key="${f.key}" d="M ${x1} ${y1.toFixed(1)} C ${cx} ${y1.toFixed(1)}, ${cx} ${y2.toFixed(1)}, ${x2} ${y2.toFixed(1)}" stroke="${color}" stroke-width="${strokeW.toFixed(1)}" opacity="${op}" />`;
+      });
+
+      let nodesHtml = "";
+      const drawNodes = (map, isLeft) => {
+        map.forEach((n) => {
+          const isSolo = n.id === "SOLO";
+          const fill = isSolo ? "rgba(255,152,0,0.22)" : isLeft ? "rgba(255,77,184,0.22)" : "rgba(0,229,195,0.22)";
+          const stroke = isSolo ? "#ff9800" : isLeft ? "#ff4db8" : "#00e5c3";
+          const label = isSolo ? "Solo" : n.id;
+
+          nodesHtml += `
+            <rect x="${n.x}" y="${n.y.toFixed(1)}" width="${nodeW}" height="${n.h.toFixed(1)}" rx="5" fill="${fill}" stroke="${stroke}" stroke-width="1.2" />
+            <text x="${n.x + nodeW / 2}" y="${(n.y + n.h / 2 + 3.5).toFixed(1)}" text-anchor="middle" fill="#ffffff" font-size="10" font-weight="700">${label} (${n.total})</text>
+          `;
+        });
+      };
+
+      drawNodes(leftMap, true);
+      drawNodes(rightMap, false);
+
+      dashSankeyCanvas.innerHTML = `<svg class="sankey-svg" viewBox="0 0 ${svgW} ${realH.toFixed(0)}">${pathsHtml}${nodesHtml}</svg>`;
+
+      dashSankeyCanvas.querySelectorAll(".sankey-link").forEach((el) => {
+        el.addEventListener("click", () => {
+          const key = el.dataset.flowKey;
+          selectedSankeyKey = selectedSankeyKey === key ? null : key;
+          renderSpatialSankey(lastMatchesSnapshot);
+        });
+      });
+
+      // Painel inspetor do fluxo selecionado (ou top corredor)
+      const targetFlow = selectedSankeyKey ? flowsMap.get(selectedSankeyKey) : flows[0];
+      if (targetFlow) {
+        const pct = ((targetFlow.weight / totalGols) * 100).toFixed(1);
+        const titlePrefix = selectedSankeyKey ? "FLUXO SELECIONADO" : "PRINCIPAL CORREDOR";
+        const routeTxt = targetFlow.isSolo
+          ? `Sem Assistência (Solo) → Zona ${targetFlow.zg}`
+          : `Zona ${targetFlow.za} → Zona ${targetFlow.zg}`;
+
+        const progTxt = targetFlow.isSolo
+          ? "Jogada individual / rebote / bola parada (sem passe prévio)"
+          : `Faixa ${getZoneFaixa(targetFlow.za)} → Faixa ${getZoneFaixa(targetFlow.zg)} (<strong>ΔFaixa = ${targetFlow.deltaFaixa > 0 ? "+" : ""}${targetFlow.deltaFaixa}</strong>)`;
+
+        dashSankeyInspector.innerHTML = `
+          <div class="dash-inspector-title">${titlePrefix} • ${routeTxt}</div>
+          <div>• <strong>Peso W(z<sub>a</sub> → z<sub>g</sub>):</strong> ${targetFlow.weight} gol(s) (${pct}% do filtro)</div>
+          <div>• <strong>Progressão Vertical:</strong> ${progTxt}</div>
+        `;
       }
     }
     // Inicializa dropdowns, G/A e Firebase
