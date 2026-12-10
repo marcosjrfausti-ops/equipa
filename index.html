@@ -660,6 +660,364 @@
       opacity: 1;
       transform: translateX(-50%) translateY(0);
     }
+
+    /* =========================================================================
+       [08] SEÇÃO G/A (GOLS, ASSISTÊNCIAS E MODAL DE ZONAS 1–18)
+       ========================================================================= */
+    .ga-divider {
+      border: none;
+      border-top: 1.5px solid var(--border-color);
+      margin: 4px 0 -6px;
+    }
+
+    .ga-section-title {
+      text-align: center;
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: var(--accent);
+    }
+
+    .ga-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    .ga-card {
+      position: relative;
+      background-color: var(--bg-card);
+      border: 1.5px solid var(--border-color);
+      border-radius: 12px;
+      min-height: 205px;
+      padding: 11px 9px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      text-align: center;
+      cursor: pointer;
+      transition: background-color 0.2s, border-color 0.2s;
+      user-select: none;
+    }
+
+    .ga-card:hover {
+      background-color: var(--bg-card-hover);
+      border-color: var(--accent);
+    }
+
+    .ga-card.done {
+      border-color: var(--accent);
+      background-color: var(--accent-soft);
+    }
+
+    .ga-card.processing {
+      border-style: dashed;
+      border-color: var(--accent);
+    }
+
+    .ga-card-footer {
+      width: 100%;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(0, 229, 195, 0.22);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .ga-assist-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      font-size: 0.66rem;
+      font-weight: 700;
+      color: var(--accent-dim);
+    }
+
+    .ga-toggle-group {
+      display: flex;
+      gap: 4px;
+    }
+
+    .ga-toggle-btn {
+      background-color: var(--bg-input);
+      color: var(--accent-dim);
+      border: 1px solid rgba(0, 229, 195, 0.35);
+      border-radius: 6px;
+      padding: 3px 7px;
+      font-size: 0.66rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .ga-toggle-btn.active {
+      background-color: var(--accent);
+      color: #000000;
+      border-color: var(--accent);
+    }
+
+    .ga-zone-btn {
+      width: 100%;
+      background-color: var(--bg-input);
+      color: var(--accent);
+      border: 1px solid rgba(0, 229, 195, 0.5);
+      border-radius: 7px;
+      padding: 6px 8px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .ga-zone-btn:hover {
+      border-color: var(--accent);
+      background-color: var(--accent-soft);
+    }
+
+    .ga-zone-pill {
+      display: inline-block;
+      min-width: 24px;
+      padding: 1px 5px;
+      border: 1px solid var(--accent);
+      border-radius: 4px;
+      background-color: rgba(0, 229, 195, 0.14);
+      color: #b4fff2;
+    }
+
+    .ga-controls {
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+      margin-top: -4px;
+    }
+
+    .ga-ctrl-btn {
+      width: 44px;
+      height: 38px;
+      border-radius: 8px;
+      border: 1.5px solid var(--accent);
+      background-color: var(--bg-card);
+      color: var(--accent);
+      font-size: 1.35rem;
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .ga-ctrl-btn:hover {
+      background-color: var(--accent-soft);
+    }
+
+    .ga-ctrl-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    /* Modal do Campo de 18 Zonas */
+    .zone-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(0, 0, 0, 0.86);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 300;
+    }
+
+    .zone-modal-backdrop.open {
+      display: flex;
+    }
+
+    .zone-modal {
+      width: 100%;
+      max-width: 360px;
+      background-color: #040d0c;
+      border: 1.5px solid var(--accent);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .zone-modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .zone-modal-title {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .zone-modal-close {
+      background: transparent;
+      border: 1px solid rgba(0, 229, 195, 0.45);
+      color: var(--accent);
+      border-radius: 6px;
+      padding: 4px 9px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .zone-modal-step {
+      text-align: center;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #b4fff2;
+      background-color: var(--accent-soft);
+      border: 1px solid rgba(0, 229, 195, 0.35);
+      border-radius: 8px;
+      padding: 7px 10px;
+    }
+
+    .pitch-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 2 / 3;
+      background: repeating-linear-gradient(
+        to bottom,
+        #1b6e22 0%,
+        #1b6e22 16.666%,
+        #227d29 16.666%,
+        #227d29 33.333%
+      );
+      border: 2.5px solid #e9f7ea;
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    /* Linhas do campo (meio-campo, círculo central e grandes áreas) */
+    .pitch-wrap::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 2px;
+      background-color: rgba(255, 255, 255, 0.78);
+      pointer-events: none;
+    }
+
+    .pitch-circle {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 28%;
+      aspect-ratio: 1;
+      transform: translate(-50%, -50%);
+      border: 2px solid rgba(255, 255, 255, 0.75);
+      border-radius: 50%;
+      pointer-events: none;
+    }
+
+    .pitch-box-top,
+    .pitch-box-bottom {
+      position: absolute;
+      left: 24%;
+      width: 52%;
+      height: 16.66%;
+      border: 2px solid rgba(255, 255, 255, 0.78);
+      pointer-events: none;
+    }
+
+    .pitch-box-top {
+      top: 0;
+      border-top: none;
+    }
+
+    .pitch-box-bottom {
+      bottom: 0;
+      border-bottom: none;
+    }
+
+    .pitch-grid {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(6, 1fr);
+    }
+
+    .pitch-cell {
+      position: relative;
+      background: transparent;
+      border: 1px dashed rgba(240, 255, 110, 0.55);
+      color: #ffe838;
+      font-size: 1.08rem;
+      font-weight: 800;
+      text-shadow: 0 1px 3px #000000;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 0.15s;
+    }
+
+    .pitch-cell:hover {
+      background-color: rgba(0, 229, 195, 0.22);
+    }
+
+    .pitch-cell.selected-assist {
+      background-color: rgba(255, 0, 140, 0.45);
+      box-shadow: inset 0 0 0 2px #ff4db8;
+    }
+
+    .pitch-cell.selected-goal {
+      background-color: rgba(0, 229, 195, 0.45);
+      box-shadow: inset 0 0 0 2px #00e5c3;
+    }
+
+    .pitch-badge {
+      position: absolute;
+      top: 3px;
+      right: 4px;
+      font-size: 0.62rem;
+      font-weight: 800;
+      padding: 1px 4px;
+      border-radius: 4px;
+      text-shadow: none;
+    }
+
+    .pitch-badge.is-a {
+      background-color: #ff2e93;
+      color: #ffffff;
+    }
+
+    .pitch-badge.is-g {
+      background-color: #00e5c3;
+      color: #000000;
+    }
+
+    .pitch-direction-hint {
+      text-align: center;
+      font-size: 0.68rem;
+      color: var(--accent-dim);
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    .review-goal-grid {
+      display: grid;
+      grid-template-columns: 64px 58px 1fr;
+      gap: 6px;
+    }
   </style>
 </head>
 <body>
@@ -767,6 +1125,15 @@
         </div>
       </div>
 
+      <!-- Seção G/A (Gols e Assistências do Meu Time) -->
+      <hr class="ga-divider" />
+      <h2 class="ga-section-title">G/A</h2>
+      <div id="ga-grid" class="ga-grid"></div>
+      <div class="ga-controls">
+        <button id="btn-ga-remove" class="ga-ctrl-btn" type="button" aria-label="Remover último gol">−</button>
+        <button id="btn-ga-add" class="ga-ctrl-btn" type="button" aria-label="Adicionar gol">+</button>
+      </div>
+
       <div class="actions-bar">
         <button id="btn-limpar" class="btn btn-outline" type="button">Limpar</button>
         <button id="btn-salvar" class="btn btn-primary" type="button" disabled>Salvar Dados</button>
@@ -807,6 +1174,24 @@
       <button class="nav-btn" data-target="dashboard" type="button">DASHBOARD</button>
     </div>
   </nav>
+
+  <!-- Modal Interativo do Campo (Zonas 1 a 18) -->
+  <div id="zone-modal-backdrop" class="zone-modal-backdrop" role="dialog" aria-modal="true" aria-label="Selecionar zona do campo">
+    <div class="zone-modal">
+      <div class="zone-modal-head">
+        <span id="zone-modal-title" class="zone-modal-title">1º GOL</span>
+        <button id="zone-modal-close" class="zone-modal-close" type="button">Fechar</button>
+      </div>
+      <div id="zone-modal-step" class="zone-modal-step">Toque na zona do GOL</div>
+      <div class="pitch-direction-hint">▲ Gol Adversário (Ataque) ▲</div>
+      <div class="pitch-wrap">
+        <div class="pitch-box-top"></div>
+        <div class="pitch-circle"></div>
+        <div class="pitch-box-bottom"></div>
+        <div id="pitch-grid" class="pitch-grid"></div>
+      </div>
+    </div>
+  </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
@@ -939,6 +1324,64 @@
       defesas: "Defesas"
     };
 
+    /* Proporções calibradas dos prints de Gol (barra amarela/azul/rosa) */
+    const GOAL_ROIS = {
+      minuto:      { x: 0.630, y: 0.770, w: 0.074, h: 0.054 },
+      marcador:    { x: 0.354, y: 0.822, w: 0.350, h: 0.078 },
+      assistencia: { x: 0.354, y: 0.898, w: 0.350, h: 0.058 }
+    };
+
+    /* Nomes do elenco para corrigir pequenas falhas da fonte estilizada no OCR */
+    const ELENCO_CONHECIDO = [
+      "Bradley Barcola",
+      "Lionel Messi",
+      "Steven Gerrard",
+      "Bruno Fernandes",
+      "Bruno Guimaraes",
+      "Andriy Shevchenko",
+      "Neymar Jr",
+      "Lamine Yamal",
+      "Vinícius Júnior",
+      "Vitinha",
+      "Moise Kean",
+      "Achraf Hakimi",
+      "Riccardo Calafiori",
+      "João Cancelo",
+      "Pep Guardiola",
+      "Maximo Perrone",
+      "Ibrahima Konate",
+      "Bremer",
+      "Lewis Dunk",
+      "David Raya"
+    ];
+
+    function createEmptyGoal() {
+      return {
+        hasPhoto: false,
+        statusText: "Subir print",
+        processing: false,
+        minuto: null,
+        tempo: "1T",
+        marcador: "",
+        temAssistencia: false,
+        assistente: "",
+        zonaAssistencia: null,
+        zonaGol: null
+      };
+    }
+
+    let goalsState = [createEmptyGoal(), createEmptyGoal()];
+
+    function isGoalFilled(g) {
+      return Boolean(
+        g.hasPhoto ||
+        g.marcador ||
+        g.assistente ||
+        g.minuto !== null ||
+        g.zonaGol !== null ||
+        g.zonaAssistencia !== null
+      );
+    }
     /* -----------------------------------------------------------------------
        [8.2] ESTADO EM MEMÓRIA (APENAS DADOS TEXTUAIS — ZERO IMAGENS SALVAS)
        ----------------------------------------------------------------------- */
@@ -1354,11 +1797,13 @@
     }
 
     function updatePreviewAndButton() {
+      const filledGoals = goalsState.filter(isGoalFilled);
       const hasAnyData = Boolean(
         extractionState.meuTime ||
         extractionState.adversario ||
         extractionState.primeiroTempo ||
-        extractionState.fimPartida
+        extractionState.fimPartida ||
+        filledGoals.length > 0
       );
 
       const saveBtn = document.getElementById("btn-salvar");
@@ -1481,10 +1926,80 @@
         previewContent.appendChild(sec);
       };
 
-      buildTacticalEditor("meuTime", `MEU TIME (${getSelectedMeuTime()})`);
+      bbuildTacticalEditor("meuTime", `MEU TIME (${getSelectedMeuTime()})`);
       buildTacticalEditor("adversario", `ADVERSÁRIO (${getSelectedAdversario() || "Não selecionado"})`);
       buildScoutEditor("primeiroTempo", "1º TEMPO");
       buildScoutEditor("fimPartida", "FIM DA PARTIDA");
+
+      if (filledGoals.length > 0) {
+        const secGoals = document.createElement("div");
+        secGoals.className = "review-section";
+        secGoals.innerHTML = `<div class="review-title">G/A — ${getSelectedMeuTime()} (${filledGoals.length})</div>`;
+
+        goalsState.forEach((g, idx) => {
+          if (!isGoalFilled(g)) return;
+
+          const subTitle = document.createElement("div");
+          subTitle.style.cssText = "font-size:0.7rem;font-weight:700;color:var(--accent);margin-top:4px;";
+          subTitle.textContent = `${idx + 1}º GOL • ${g.temAssistencia ? `Zonas ${g.zonaAssistencia ?? "?"}-${g.zonaGol ?? "?"}` : `Zona ${g.zonaGol ?? "?"}`}`;
+          secGoals.appendChild(subTitle);
+
+          const row1 = document.createElement("div");
+          row1.className = "review-goal-grid";
+
+          const inpMin = document.createElement("input");
+          inpMin.type = "number";
+          inpMin.className = "review-input";
+          inpMin.placeholder = "Min";
+          inpMin.value = g.minuto === null ? "" : String(g.minuto);
+          inpMin.addEventListener("input", () => {
+            const v = inpMin.value === "" ? null : parseInt(inpMin.value, 10);
+            g.minuto = Number.isNaN(v) ? null : v;
+            if (g.minuto !== null) g.tempo = g.minuto > 45 ? "2T" : "1T";
+            selTempo.value = g.tempo;
+            renderGoalsGrid();
+          });
+
+          const selTempo = document.createElement("select");
+          selTempo.className = "review-input";
+          selTempo.innerHTML = `<option value="1T">1T</option><option value="2T">2T</option>`;
+          selTempo.value = g.tempo || "1T";
+          selTempo.addEventListener("change", () => {
+            g.tempo = selTempo.value;
+            renderGoalsGrid();
+          });
+
+          const inpMarc = document.createElement("input");
+          inpMarc.type = "text";
+          inpMarc.className = "review-input";
+          inpMarc.placeholder = "Marcador";
+          inpMarc.value = g.marcador || "";
+          inpMarc.addEventListener("input", () => {
+            g.marcador = inpMarc.value.trim();
+            renderGoalsGrid();
+          });
+
+          row1.appendChild(inpMin);
+          row1.appendChild(selTempo);
+          row1.appendChild(inpMarc);
+          secGoals.appendChild(row1);
+
+          if (g.temAssistencia) {
+            const inpAssist = document.createElement("input");
+            inpAssist.type = "text";
+            inpAssist.className = "review-input";
+            inpAssist.placeholder = "Assistência (nome do jogador)";
+            inpAssist.value = g.assistente || "";
+            inpAssist.addEventListener("input", () => {
+              g.assistente = inpAssist.value.trim();
+              renderGoalsGrid();
+            });
+            secGoals.appendChild(inpAssist);
+          }
+        });
+
+        previewContent.appendChild(secGoals);
+      }
 
       previewBox.classList.add("visible");
       if (totalMissing > 0) {
@@ -1776,6 +2291,10 @@
         }
       });
 
+     // Volta G/A para 2 cards limpos
+      goalsState = [createEmptyGoal(), createEmptyGoal()];
+      renderGoalsGrid();
+
       // Mantém MEU TIME fixo e volta ADVERSÁRIO para vazio
       resetAdversarioSelect();
       updatePreviewAndButton();
@@ -1847,6 +2366,23 @@
             ...(extractionState.primeiroTempo ? { primeiroTempo: extractionState.primeiroTempo } : {}),
             ...(extractionState.fimPartida ? { fimPartida: extractionState.fimPartida } : {})
           };
+        }
+
+        const golsPreenchidos = goalsState
+          .filter(isGoalFilled)
+          .map((g, idx) => ({
+            ordem: idx + 1,
+            minuto: g.minuto,
+            tempo: g.tempo || (g.minuto !== null && g.minuto > 45 ? "2T" : "1T"),
+            marcador: g.marcador || null,
+            temAssistencia: Boolean(g.temAssistencia),
+            assistente: g.temAssistencia ? (g.assistente || null) : null,
+            zonaAssistencia: g.temAssistencia ? g.zonaAssistencia : null,
+            zonaGol: g.zonaGol
+          }));
+
+        if (golsPreenchidos.length > 0) {
+          payload.gols = golsPreenchidos;
         }
 
         await setDoc(
@@ -1975,8 +2511,332 @@
 
     history.replaceState({ screen: "inicio" }, "", "#inicio");
 
-    // Inicializa dropdowns e Firebase
+    /* -----------------------------------------------------------------------
+       [8.10] SEÇÃO G/A: OCR DE GOL + CARDS DINÂMICOS + MODAL DE ZONAS 1–18
+       ----------------------------------------------------------------------- */
+    const gaGridEl = document.getElementById("ga-grid");
+    const btnGaAdd = document.getElementById("btn-ga-add");
+    const btnGaRemove = document.getElementById("btn-ga-remove");
+
+    const zoneBackdrop = document.getElementById("zone-modal-backdrop");
+    const zoneModalTitle = document.getElementById("zone-modal-title");
+    const zoneModalStep = document.getElementById("zone-modal-step");
+    const zoneModalClose = document.getElementById("zone-modal-close");
+    const pitchGridEl = document.getElementById("pitch-grid");
+
+    let activeZoneGoalIdx = null;
+    let activeZoneStep = "gol"; // "assistencia" | "gol"
+
+    // Ordem visual das 18 zonas (de cima p/ baixo: ataque -> defesa)
+    const PITCH_ZONES_ORDER = [
+      16, 17, 18,
+      13, 14, 15,
+      10, 11, 12,
+       7,  8,  9,
+       4,  5,  6,
+       1,  2,  3
+    ];
+
+    function detectPinkAssistBar(img) {
+      const roi = GOAL_ROIS.assistencia;
+      const sx = Math.floor(img.naturalWidth * roi.x);
+      const sy = Math.floor(img.naturalHeight * roi.y);
+      const sw = Math.max(1, Math.floor(img.naturalWidth * roi.w));
+      const sh = Math.max(1, Math.floor(img.naturalHeight * roi.h));
+
+      const canvas = document.createElement("canvas");
+      canvas.width = 80;
+      canvas.height = 16;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+
+      const d = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      let pinkPixels = 0;
+      const total = canvas.width * canvas.height;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i] > 180 && d[i + 1] < 85 && d[i + 2] > 95) pinkPixels++;
+      }
+      canvas.width = 0;
+      canvas.height = 0;
+      return pinkPixels / total > 0.25;
+    }
+
+    function matchKnownPlayer(rawName) {
+      const cleaned = (rawName || "")
+        .replace(/assist[eê]ncia\s*:?/i, "")
+        .replace(/^\s*\d+\s*/, "")
+        .replace(/[^A-Za-zÀ-ÿ\s'.-]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+
+      if (!cleaned) return "";
+
+      const normInput = normalizeText(cleaned);
+      const inputTokens = normInput.split(" ").filter((t) => t.length >= 3);
+
+      let bestName = cleaned;
+      let bestScore = 0;
+
+      for (const known of ELENCO_CONHECIDO) {
+        const normKnown = normalizeText(known);
+        if (normKnown === normInput) return known;
+
+        const knownTokens = normKnown.split(" ");
+        let hits = 0;
+        for (const t of inputTokens) {
+          if (knownTokens.some((kt) => kt.includes(t) || t.includes(kt))) hits++;
+        }
+        const score = hits / Math.max(knownTokens.length, 1);
+        if (score > bestScore && score >= 0.5) {
+          bestScore = score;
+          bestName = known;
+        }
+      }
+      return bestName;
+    }
+
+    async function extractGoalFromImage(goalIdx, file) {
+      const goal = goalsState[goalIdx];
+      if (!goal) return;
+
+      goal.processing = true;
+      goal.statusText = "Lendo gol...";
+      renderGoalsGrid();
+
+      const tempUrl = URL.createObjectURL(file);
+      const worker = await Tesseract.createWorker("por");
+
+      try {
+        const img = await loadImageElement(tempUrl);
+        const temBarraRosa = detectPinkAssistBar(img);
+
+        // 1. Minuto (barra amarela à direita)
+        goal.statusText = "Lendo minuto...";
+        renderGoalsGrid();
+        await worker.setParameters({ tessedit_char_whitelist: "0123456789+'", tessedit_pageseg_mode: "7" });
+        const cropMin = cropRoiToDataUrl(img, GOAL_ROIS.minuto, { scale: 2.5, padding: 8, invert: false, contrast: 190 });
+        const resMin = await worker.recognize(cropMin);
+        const minMatch = (resMin?.data?.text || "").match(/\d+/);
+        const minuto = minMatch ? parseInt(minMatch[0], 10) : null;
+
+        // 2. Marcador (barra azul — texto amarelo claro sobre azul escuro)
+        goal.statusText = "Lendo marcador...";
+        renderGoalsGrid();
+        await worker.setParameters({ tessedit_char_whitelist: "", tessedit_pageseg_mode: "7" });
+        const cropMarc = cropRoiToDataUrl(img, GOAL_ROIS.marcador, { scale: 2.8, padding: 10, invert: true, contrast: 210 });
+        const resMarc = await worker.recognize(cropMarc);
+        const marcador = matchKnownPlayer(resMarc?.data?.text);
+
+        // 3. Assistente (somente se a barra rosa existir no print)
+        let assistente = "";
+        if (temBarraRosa) {
+          goal.statusText = "Lendo assistência...";
+          renderGoalsGrid();
+          const cropAss = cropRoiToDataUrl(img, GOAL_ROIS.assistencia, { scale: 2.6, padding: 8, invert: false, contrast: 190 });
+          const resAss = await worker.recognize(cropAss);
+          assistente = matchKnownPlayer(resAss?.data?.text);
+        }
+
+        goal.hasPhoto = true;
+        goal.minuto = minuto;
+        goal.tempo = minuto !== null && minuto > 45 ? "2T" : "1T";
+        goal.marcador = marcador;
+        goal.temAssistencia = temBarraRosa;
+        goal.assistente = temBarraRosa ? assistente : "";
+        if (!temBarraRosa) goal.zonaAssistencia = null;
+        goal.statusText = "Extraído";
+
+        showToast(`${goalIdx + 1}º GOL extraído (${temBarraRosa ? "com" : "sem"} assistência).`);
+      } catch (err) {
+        console.error("Erro no OCR de gol:", err);
+        goal.statusText = "Erro — tentar novamente";
+        showToast("Falha na leitura do print do gol.");
+      } finally {
+        await worker.terminate();
+        URL.revokeObjectURL(tempUrl);
+        goal.processing = false;
+        renderGoalsGrid();
+        updatePreviewAndButton();
+      }
+    }
+
+    function renderPitchModal() {
+      if (activeZoneGoalIdx === null) return;
+      const g = goalsState[activeZoneGoalIdx];
+      zoneModalTitle.textContent = `${activeZoneGoalIdx + 1}º GOL`;
+
+      if (g.temAssistencia) {
+        zoneModalStep.textContent = activeZoneStep === "assistencia"
+          ? "1/2 — Toque na zona da ASSISTÊNCIA"
+          : "2/2 — Toque na zona da FINALIZAÇÃO (GOL)";
+      } else {
+        zoneModalStep.textContent = "Toque na zona da FINALIZAÇÃO (GOL)";
+      }
+
+      pitchGridEl.innerHTML = "";
+      PITCH_ZONES_ORDER.forEach((zoneNum) => {
+        const cell = document.createElement("button");
+        cell.type = "button";
+        cell.className = "pitch-cell";
+        cell.textContent = String(zoneNum);
+
+        if (g.temAssistencia && g.zonaAssistencia === zoneNum) {
+          cell.classList.add("selected-assist");
+          const b = document.createElement("span");
+          b.className = "pitch-badge is-a";
+          b.textContent = "A";
+          cell.appendChild(b);
+        }
+
+        if (g.zonaGol === zoneNum) {
+          cell.classList.add("selected-goal");
+          const b = document.createElement("span");
+          b.className = "pitch-badge is-g";
+          b.textContent = "G";
+          cell.appendChild(b);
+        }
+
+        cell.addEventListener("click", () => {
+          if (g.temAssistencia) {
+            if (activeZoneStep === "assistencia") {
+              g.zonaAssistencia = zoneNum;
+              g.zonaGol = null;
+              activeZoneStep = "gol";
+              renderPitchModal();
+              renderGoalsGrid();
+              updatePreviewAndButton();
+            } else {
+              g.zonaGol = zoneNum;
+              renderPitchModal();
+              renderGoalsGrid();
+              updatePreviewAndButton();
+              setTimeout(closeZoneModal, 220);
+            }
+          } else {
+            g.zonaGol = zoneNum;
+            renderPitchModal();
+            renderGoalsGrid();
+            updatePreviewAndButton();
+            setTimeout(closeZoneModal, 220);
+          }
+        });
+
+        pitchGridEl.appendChild(cell);
+      });
+    }
+
+    function openZoneModal(goalIdx) {
+      activeZoneGoalIdx = goalIdx;
+      const g = goalsState[goalIdx];
+      activeZoneStep = g.temAssistencia ? "assistencia" : "gol";
+      renderPitchModal();
+      zoneBackdrop.classList.add("open");
+    }
+
+    function closeZoneModal() {
+      zoneBackdrop.classList.remove("open");
+      activeZoneGoalIdx = null;
+    }
+
+    zoneModalClose.addEventListener("click", closeZoneModal);
+    zoneBackdrop.addEventListener("click", (e) => {
+      if (e.target === zoneBackdrop) closeZoneModal();
+    });
+
+    function renderGoalsGrid() {
+      gaGridEl.innerHTML = "";
+      btnGaRemove.disabled = goalsState.length <= 1;
+
+      goalsState.forEach((g, idx) => {
+        const card = document.createElement("div");
+        card.className = "ga-card" + (g.processing ? " processing" : g.hasPhoto ? " done" : "");
+
+        const fileInput = document.createElement("input");
+        fileInput.type = "file";
+        fileInput.accept = "image/*";
+        fileInput.className = "ocr-file-input";
+        fileInput.addEventListener("change", (e) => {
+          const f = e.target.files?.[0];
+          if (f) extractGoalFromImage(idx, f);
+          fileInput.value = "";
+        });
+
+        const resumoLines = [];
+        if (g.marcador || g.minuto !== null) {
+          resumoLines.push(`<strong>${g.minuto !== null ? `${g.minuto}' ` : ""}${g.marcador || "Gol"}</strong>`);
+        }
+        if (g.temAssistencia && g.assistente) {
+          resumoLines.push(`Assist: ${g.assistente}`);
+        }
+
+        const zoneContent = g.temAssistencia
+          ? `ZONAS: <span class="ga-zone-pill">${g.zonaAssistencia ?? "—"}</span> - <span class="ga-zone-pill">${g.zonaGol ?? "—"}</span>`
+          : `ZONA: <span class="ga-zone-pill">${g.zonaGol ?? "—"}</span>`;
+
+        card.innerHTML = `
+          <div class="ocr-card-header">
+            <div class="ocr-card-title">${idx + 1}º GOL</div>
+          </div>
+          <div class="ocr-card-body">
+            <div class="ocr-icon">${g.processing ? "⋯" : g.hasPhoto ? "✓" : "+"}</div>
+            <div class="ocr-status">${g.statusText}</div>
+            <div class="tactical-mini-result ${resumoLines.length ? "visible" : ""}">${resumoLines.join("<br>")}</div>
+          </div>
+          <div class="ga-card-footer" data-no-upload="true">
+            <div class="ga-assist-row">
+              <span>ASSISTÊNCIA:</span>
+              <div class="ga-toggle-group">
+                <button type="button" class="ga-toggle-btn ${g.temAssistencia ? "active" : ""}" data-assist="sim">SIM</button>
+                <button type="button" class="ga-toggle-btn ${!g.temAssistencia ? "active" : ""}" data-assist="nao">NÃO</button>
+              </div>
+            </div>
+            <button type="button" class="ga-zone-btn">${zoneContent}</button>
+          </div>
+        `;
+
+        card.appendChild(fileInput);
+
+        card.addEventListener("click", () => fileInput.click());
+
+        const footer = card.querySelector(".ga-card-footer");
+        footer.addEventListener("click", (e) => e.stopPropagation());
+
+        footer.querySelector('[data-assist="sim"]').addEventListener("click", () => {
+          g.temAssistencia = true;
+          renderGoalsGrid();
+          updatePreviewAndButton();
+        });
+
+        footer.querySelector('[data-assist="nao"]').addEventListener("click", () => {
+          g.temAssistencia = false;
+          g.zonaAssistencia = null;
+          renderGoalsGrid();
+          updatePreviewAndButton();
+        });
+
+        footer.querySelector(".ga-zone-btn").addEventListener("click", () => {
+          openZoneModal(idx);
+        });
+
+        gaGridEl.appendChild(card);
+      });
+    }
+
+    btnGaAdd.addEventListener("click", () => {
+      goalsState.push(createEmptyGoal());
+      renderGoalsGrid();
+    });
+
+    btnGaRemove.addEventListener("click", () => {
+      if (goalsState.length <= 1) return;
+      goalsState.pop();
+      renderGoalsGrid();
+      updatePreviewAndButton();
+    });
+
+    // Inicializa dropdowns, G/A e Firebase
     populateTeamSelects();
+    renderGoalsGrid();
     initFirebase();
   </script>
 </body>
