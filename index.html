@@ -631,6 +631,185 @@
       color: var(--accent-dim);
       line-height: 1.4;
     }
+    /* --- 1.1 Mapa de Calor Vetorial (18 Zonas) --- */
+    .dash-card {
+      background-color: var(--bg-card);
+      border: 1.5px solid var(--border-color);
+      border-radius: 12px;
+      padding: 14px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .dash-card.mode-def {
+      border-color: rgba(255, 152, 0, 0.55);
+    }
+
+    .dash-card-head {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .dash-card-title {
+      font-size: 0.86rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--accent);
+      text-align: center;
+    }
+
+    .dash-card.mode-def .dash-card-title {
+      color: var(--opp);
+    }
+
+    .dash-layer-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .dash-layer-btn {
+      background-color: var(--bg-input);
+      color: var(--accent-dim);
+      border: 1px solid rgba(0, 229, 195, 0.35);
+      border-radius: 8px;
+      padding: 7px 8px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+    }
+
+    .dash-layer-btn.active[data-layer="ofensiva"] {
+      background-color: var(--accent);
+      border-color: var(--accent);
+      color: #000000;
+    }
+
+    .dash-layer-btn.active[data-layer="defensiva"] {
+      background-color: var(--opp);
+      border-color: var(--opp);
+      color: #000000;
+    }
+
+    .dash-kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      text-align: center;
+    }
+
+    .dash-kpi-box {
+      background-color: var(--bg-input);
+      border: 1px solid rgba(0, 229, 195, 0.25);
+      border-radius: 8px;
+      padding: 6px 4px;
+    }
+
+    .dash-card.mode-def .dash-kpi-box {
+      border-color: rgba(255, 152, 0, 0.3);
+    }
+
+    .dash-kpi-val {
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: var(--accent);
+    }
+
+    .dash-card.mode-def .dash-kpi-val {
+      color: var(--opp);
+    }
+
+    .dash-kpi-lbl {
+      font-size: 0.62rem;
+      color: var(--accent-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .dash-pitch-wrap {
+      max-width: 310px;
+      margin: 0 auto;
+    }
+
+    .dash-vector-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    .dash-pitch-cell {
+      position: relative;
+      background: transparent;
+      border: 1px dashed rgba(240, 255, 110, 0.42);
+      color: #ffffff;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      text-shadow: 0 1px 3px #000000;
+      transition: box-shadow 0.15s;
+    }
+
+    .dash-pitch-cell.selected {
+      box-shadow: inset 0 0 0 2.5px #ffffff;
+    }
+
+    .dash-cell-num {
+      font-size: 0.66rem;
+      font-weight: 700;
+      opacity: 0.78;
+      position: absolute;
+      top: 3px;
+      left: 4px;
+    }
+
+    .dash-cell-pct {
+      font-size: 0.9rem;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .dash-cell-sub {
+      font-size: 0.58rem;
+      font-weight: 700;
+      opacity: 0.9;
+    }
+
+    .dash-zone-inspector {
+      background-color: var(--bg-input);
+      border: 1px solid rgba(0, 229, 195, 0.3);
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 0.74rem;
+      line-height: 1.45;
+      color: #b4fff2;
+    }
+
+    .dash-card.mode-def .dash-zone-inspector {
+      border-color: rgba(255, 152, 0, 0.35);
+      color: #ffd699;
+    }
+
+    .dash-inspector-title {
+      font-weight: 700;
+      margin-bottom: 4px;
+      color: var(--accent);
+    }
+
+    .dash-card.mode-def .dash-inspector-title {
+      color: var(--opp);
+    }
 
     /* =========================================================================
        [06] BARRA DE NAVEGAÇÃO INFERIOR FIXA
@@ -1320,6 +1499,31 @@
         <span id="dash-counter" class="connection-pill">0 partidas registradas</span>
       </header>
 
+      <!-- 1.1 Mapa de Calor Vetorial (Zonas 1 a 18) -->
+      <div id="dash-spatial-card" class="dash-card">
+        <div class="dash-card-head">
+          <div class="dash-card-title">Mapa Vetorial • Zonas 1–18</div>
+          <div class="dash-layer-switch">
+            <button type="button" class="dash-layer-btn active" data-layer="ofensiva">Ofensiva (Pró)</button>
+            <button type="button" class="dash-layer-btn" data-layer="defensiva">Defensiva (Sofridos)</button>
+          </div>
+        </div>
+
+        <div id="dash-spatial-kpis" class="dash-kpi-strip"></div>
+
+        <div id="dash-spatial-dir" class="pitch-direction-hint">▲ Gol Adversário (Ataque) ▲</div>
+        <div class="pitch-wrap dash-pitch-wrap">
+          <div class="pitch-box-top"></div>
+          <div class="pitch-circle"></div>
+          <div class="pitch-box-bottom"></div>
+          <svg id="dash-vector-svg" class="dash-vector-svg" viewBox="0 0 300 600" preserveAspectRatio="none"></svg>
+          <div id="dash-pitch-grid" class="pitch-grid"></div>
+        </div>
+
+        <div id="dash-zone-inspector" class="dash-zone-inspector">
+          Toque em qualquer zona do campo para ver <strong>C<sub>gol</sub></strong>, <strong>C<sub>assist</sub></strong> e <strong>R<sub>solo</sub></strong>.
+        </div>
+      </div>
       <div id="match-list" class="match-list">
         <div class="dash-empty">
           Nenhuma extração salva ainda.<br />
@@ -2674,6 +2878,7 @@
         (snapshot) => {
           lastMatchesSnapshot = snapshot;
           syncRodadaWithDatabase(snapshot);
+          renderSpatialHeatmap(snapshot);
 
           const listEl = document.getElementById("match-list");
           const counterEl = document.getElementById("dash-counter");
@@ -3319,6 +3524,206 @@
       updatePreviewAndButton();
     });
 
+    /* -----------------------------------------------------------------------
+       [8.11] DASHBOARD 1.1: MAPA DE CALOR VETORIAL (ZONAS 1–18)
+       ----------------------------------------------------------------------- */
+    const dashSpatialCard = document.getElementById("dash-spatial-card");
+    const dashSpatialKpis = document.getElementById("dash-spatial-kpis");
+    const dashSpatialDir = document.getElementById("dash-spatial-dir");
+    const dashPitchGrid = document.getElementById("dash-pitch-grid");
+    const dashVectorSvg = document.getElementById("dash-vector-svg");
+    const dashZoneInspector = document.getElementById("dash-zone-inspector");
+
+    let activeSpatialLayer = "ofensiva"; // "ofensiva" | "defensiva"
+    let selectedSpatialZone = null;
+
+    document.querySelectorAll(".dash-layer-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeSpatialLayer = btn.dataset.layer;
+        selectedSpatialZone = null;
+        document.querySelectorAll(".dash-layer-btn").forEach((b) =>
+          b.classList.toggle("active", b.dataset.layer === activeSpatialLayer)
+        );
+        renderSpatialHeatmap(lastMatchesSnapshot);
+      });
+    });
+
+    function getZoneCenterCoords(zoneNum) {
+      const idx = PITCH_ZONES_ORDER.indexOf(Number(zoneNum));
+      if (idx === -1) return null;
+      const col = idx % 3;
+      const row = Math.floor(idx / 3);
+      return { x: col * 100 + 50, y: row * 100 + 50 };
+    }
+
+    function renderSpatialHeatmap(snapshot) {
+      const isDef = activeSpatialLayer === "defensiva";
+      dashSpatialCard.classList.toggle("mode-def", isDef);
+      dashSpatialDir.textContent = isDef
+        ? "▲ Nosso Gol (Vulnerabilidade Defensiva) ▲"
+        : "▲ Gol Adversário (Ataque) ▲";
+
+      // Coleta todos os gols da camada selecionada (meuTime vs adversario)
+      const gols = [];
+      if (snapshot) {
+        snapshot.forEach((docSnap) => {
+          const d = docSnap.data();
+          if (Array.isArray(d.gols)) {
+            d.gols.forEach((g) => {
+              const targetTime = isDef ? "adversario" : "meuTime";
+              if (g.time === targetTime && g.zonaGol) {
+                gols.push(g);
+              }
+            });
+          }
+        });
+      }
+
+      const totalGols = gols.length;
+      const golsComAssist = gols.filter((g) => g.temAssistencia && g.zonaAssistencia);
+      const totalComAssist = golsComAssist.length;
+      const totalSolo = totalGols - totalComAssist;
+
+      dashSpatialKpis.innerHTML = `
+        <div class="dash-kpi-box">
+          <div class="dash-kpi-val">${totalGols}</div>
+          <div class="dash-kpi-lbl">${isDef ? "Sofridos" : "Gols Pró"}</div>
+        </div>
+        <div class="dash-kpi-box">
+          <div class="dash-kpi-val">${totalComAssist}</div>
+          <div class="dash-kpi-lbl">C/ Assist.</div>
+        </div>
+        <div class="dash-kpi-box">
+          <div class="dash-kpi-val">${totalGols ? Math.round((totalSolo / totalGols) * 100) : 0}%</div>
+          <div class="dash-kpi-lbl">Solo (Caos)</div>
+        </div>
+      `;
+
+      // Agrupa métricas por zona (1..18) e corredores (zonaAssistencia -> zonaGol)
+      const zoneStats = {};
+      for (let z = 1; z <= 18; z++) {
+        zoneStats[z] = { gols: 0, assist: 0, solo: 0, origens: {} };
+      }
+
+      const vectors = new Map(); // "za->zg" -> count
+
+      gols.forEach((g) => {
+        const zg = Number(g.zonaGol);
+        if (!zoneStats[zg]) return;
+        zoneStats[zg].gols++;
+
+        if (g.temAssistencia && g.zonaAssistencia) {
+          const za = Number(g.zonaAssistencia);
+          if (zoneStats[za]) zoneStats[za].assist++;
+          zoneStats[zg].origens[za] = (zoneStats[zg].origens[za] || 0) + 1;
+
+          const key = `${za}->${zg}`;
+          vectors.set(key, (vectors.get(key) || 0) + 1);
+        } else {
+          zoneStats[zg].solo++;
+        }
+      });
+
+      const maxGolsZona = Math.max(1, ...Object.values(zoneStats).map((s) => s.gols));
+
+      // Renderiza as 18 células com intensidade de calor proporcional a C_gol(z)
+      dashPitchGrid.innerHTML = "";
+      PITCH_ZONES_ORDER.forEach((zoneNum) => {
+        const st = zoneStats[zoneNum];
+        const cGol = totalGols > 0 ? (st.gols / totalGols) * 100 : 0;
+        const alpha = st.gols > 0 ? 0.18 + (st.gols / maxGolsZona) * 0.62 : 0;
+
+        const cell = document.createElement("button");
+        cell.type = "button";
+        cell.className = "dash-pitch-cell" + (selectedSpatialZone === zoneNum ? " selected" : "");
+        if (alpha > 0) {
+          cell.style.backgroundColor = isDef
+            ? `rgba(255, 110, 0, ${alpha.toFixed(2)})`
+            : `rgba(0, 229, 195, ${alpha.toFixed(2)})`;
+        }
+
+        cell.innerHTML = `
+          <span class="dash-cell-num">${zoneNum}</span>
+          ${st.gols > 0 ? `<span class="dash-cell-pct">${Math.round(cGol)}%</span><span class="dash-cell-sub">${st.gols}G</span>` : ""}
+        `;
+
+        cell.addEventListener("click", () => {
+          selectedSpatialZone = zoneNum;
+          renderSpatialHeatmap(lastMatchesSnapshot);
+        });
+
+        dashPitchGrid.appendChild(cell);
+      });
+
+      // Renderiza vetores (setas) no SVG
+      const maxVec = Math.max(1, ...Array.from(vectors.values()));
+      const strokeColor = isDef ? "#ffbe55" : "#ff4db8";
+      let svgMarkup = `
+        <defs>
+          <marker id="spatial-arrow" viewBox="0 0 10 10" refX="8" refY="5"
+                  markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="${strokeColor}" />
+          </marker>
+        </defs>
+      `;
+
+      vectors.forEach((count, key) => {
+        const [za, zg] = key.split("->").map(Number);
+        const p1 = getZoneCenterCoords(za);
+        const p2 = getZoneCenterCoords(zg);
+        if (!p1 || !p2) return;
+
+        const width = (1.6 + (count / maxVec) * 4.2).toFixed(1);
+        const opacity = (0.45 + (count / maxVec) * 0.5).toFixed(2);
+
+        if (za === zg) {
+          svgMarkup += `<circle cx="${p1.x}" cy="${p1.y}" r="22" fill="none" stroke="${strokeColor}" stroke-width="${width}" stroke-dasharray="4 3" opacity="${opacity}" />`;
+          return;
+        }
+
+        const dx = p2.x - p1.x;
+        const dy = p2.y - p1.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        const pad = 20;
+        const x1 = p1.x + (dx / dist) * pad;
+        const y1 = p1.y + (dy / dist) * pad;
+        const x2 = p2.x - (dx / dist) * pad;
+        const y2 = p2.y - (dy / dist) * pad;
+
+        // Curvatura leve para evitar sobreposição de setas opostas
+        const mx = (x1 + x2) / 2 - (dy / dist) * 14;
+        const my = (y1 + y2) / 2 + (dx / dist) * 14;
+
+        svgMarkup += `<path d="M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}" fill="none" stroke="${strokeColor}" stroke-width="${width}" stroke-linecap="round" opacity="${opacity}" marker-end="url(#spatial-arrow)" />`;
+      });
+
+      dashVectorSvg.innerHTML = svgMarkup;
+
+      // Atualiza o painel inspetor da zona selecionada
+      if (selectedSpatialZone && zoneStats[selectedSpatialZone]) {
+        const st = zoneStats[selectedSpatialZone];
+        const cGol = totalGols > 0 ? ((st.gols / totalGols) * 100).toFixed(1) : "0.0";
+        const cAssist = totalComAssist > 0 ? ((st.assist / totalComAssist) * 100).toFixed(1) : "0.0";
+        const rSolo = st.gols > 0 ? ((st.solo / st.gols) * 100).toFixed(1) : "0.0";
+
+        const topOrigem = Object.entries(st.origens).sort((a, b) => b[1] - a[1])[0];
+        const origemTxt = topOrigem
+          ? `Principal conexão: <strong>Zona ${topOrigem[0]} → Zona ${selectedSpatialZone}</strong> (${topOrigem[1]}×)`
+          : "Nenhuma assistência direcionada para esta zona.";
+
+        dashZoneInspector.innerHTML = `
+          <div class="dash-inspector-title">ZONA ${selectedSpatialZone} • ${isDef ? "Vulnerabilidade" : "Ataque"}</div>
+          <div>• <strong>C<sub>gol</sub>:</strong> ${cGol}% (${st.gols} de ${totalGols} gols)</div>
+          <div>• <strong>C<sub>assist</sub>:</strong> ${cAssist}% (${st.assist} de ${totalComAssist} assistências)</div>
+          <div>• <strong>R<sub>solo</sub>:</strong> ${rSolo}% (${st.solo} sem assistência nesta zona)</div>
+          <div style="margin-top:4px;opacity:0.9;">${origemTxt}</div>
+        `;
+      } else {
+        dashZoneInspector.innerHTML = totalGols > 0
+          ? `Toque em qualquer zona do campo para inspecionar <strong>C<sub>gol</sub></strong>, <strong>C<sub>assist</sub></strong> e <strong>R<sub>solo</sub></strong>.`
+          : `Nenhum gol ${isDef ? "sofrido" : "marcado"} com zona registrada nesta temporada ainda.`;
+      }
+    }
     // Inicializa dropdowns, G/A e Firebase
     populateTeamSelects();
     renderGoalsGrid();
