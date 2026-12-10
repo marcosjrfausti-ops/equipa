@@ -926,6 +926,112 @@
       color: var(--opp);
     }
 
+    /* --- 5.1 Matriz de Calor de Confrontos Táticos (Matchups) --- */
+    .dash-matchup-switch {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .dash-matchup-btn {
+      background-color: var(--bg-input);
+      color: var(--accent-dim);
+      border: 1px solid rgba(0, 229, 195, 0.35);
+      border-radius: 7px;
+      padding: 6px 4px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+    }
+
+    .dash-matchup-btn.active {
+      background-color: var(--accent);
+      border-color: var(--accent);
+      color: #000000;
+    }
+
+    .matchup-scroll {
+      width: 100%;
+      overflow-x: auto;
+      background-color: var(--bg-input);
+      border: 1px solid rgba(0, 229, 195, 0.25);
+      border-radius: 10px;
+      padding: 8px;
+    }
+
+    .matchup-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 4px;
+      text-align: center;
+      font-size: 0.68rem;
+    }
+
+    .matchup-table th {
+      color: var(--accent-dim);
+      font-weight: 700;
+      padding: 4px 6px;
+      line-height: 1.25;
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+
+    .matchup-table th.matchup-row-head {
+      text-align: left;
+      color: #b4fff2;
+      position: sticky;
+      left: 0;
+      background-color: var(--bg-input);
+      z-index: 2;
+      padding-right: 8px;
+    }
+
+    .matchup-table th.matchup-col-head {
+      color: #ffd699;
+      border-bottom: 1px solid rgba(255, 152, 0, 0.28);
+    }
+
+    .matchup-cell {
+      border-radius: 6px;
+      padding: 6px 5px;
+      min-width: 58px;
+      cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      transition: transform 0.1s, box-shadow 0.15s;
+    }
+
+    .matchup-cell:active {
+      transform: scale(0.96);
+    }
+
+    .matchup-cell.selected {
+      box-shadow: inset 0 0 0 2px #ffffff;
+    }
+
+    .matchup-empty-cell {
+      background-color: rgba(255, 255, 255, 0.03);
+      border-radius: 6px;
+      color: rgba(255, 255, 255, 0.2);
+      padding: 6px 5px;
+    }
+
+    .matchup-val {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: #ffffff;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+      line-height: 1.1;
+    }
+
+    .matchup-sub {
+      display: block;
+      font-size: 0.58rem;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.82);
+      margin-top: 2px;
+    }
     /* =========================================================================
        [06] BARRA DE NAVEGAÇÃO INFERIOR FIXA
        ========================================================================= */
@@ -1760,6 +1866,27 @@
 
         <div id="dash-timeline-inspector" class="dash-zone-inspector">
           Toque em qualquer janela de 15 minutos para ver o <strong>Saldo Líquido (SG<sub>j</sub>)</strong> e o detalhamento de gols.
+        </div>
+      </div>
+      <!-- 5.1 Matriz de Calor de Confrontos Táticos (Formação & Estilo vs. Adversário) -->
+      <div id="dash-matchup-card" class="dash-card">
+        <div class="dash-card-head">
+          <div class="dash-card-title">Confrontos Táticos (Matchups)</div>
+          <div class="dash-matchup-switch" aria-label="Selecionar métrica da matriz">
+            <button type="button" class="dash-matchup-btn active" data-matchup-metric="ap">AP (%)</button>
+            <button type="button" class="dash-matchup-btn" data-matchup-metric="dcag">ΔCAG</button>
+            <button type="button" class="dash-matchup-btn" data-matchup-metric="sel">SEL (%)</button>
+          </div>
+        </div>
+
+        <div id="dash-matchup-kpis" class="dash-kpi-strip"></div>
+
+        <div class="matchup-scroll">
+          <div id="dash-matchup-canvas"></div>
+        </div>
+
+        <div id="dash-matchup-inspector" class="dash-zone-inspector">
+          Toque em qualquer célula para ver o retrospecto (<strong>AP</strong>, <strong>ΔCAG</strong>, <strong>SEL</strong>) e o guia pré-jogo contra esse esquema rival.
         </div>
       </div>
       <div id="match-list" class="match-list">
@@ -3129,6 +3256,7 @@
           renderPressureRadar(snapshot);
           renderIntervalDelta(snapshot);
           renderTimeline15(snapshot);
+          renderMatchupHeatmap(snapshot);
 
           const listEl = document.getElementById("match-list");
           const counterEl = document.getElementById("dash-counter");
@@ -5201,6 +5329,283 @@
         dashTimelineInspector.innerHTML = `
           <div class="dash-inspector-title">DIAGNÓSTICO TEMPORAL (${totalPro} Pró × ${totalSofridos} Sofridos)</div>
           <div>${diag.join("<br>")}</div>
+        `;
+      }
+    }
+    /* -----------------------------------------------------------------------
+       [8.17] DASHBOARD 5.1: MATRIZ DE CALOR DE CONFRONTOS TÁTICOS (MATCHUPS)
+       ----------------------------------------------------------------------- */
+    const dashMatchupKpis = document.getElementById("dash-matchup-kpis");
+    const dashMatchupCanvas = document.getElementById("dash-matchup-canvas");
+    const dashMatchupInspector = document.getElementById("dash-matchup-inspector");
+
+    let activeMatchupMetric = "ap"; // "ap" | "dcag" | "sel"
+    let selectedMatchupKey = null;
+
+    document.querySelectorAll(".dash-matchup-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeMatchupMetric = btn.dataset.matchupMetric;
+        document.querySelectorAll(".dash-matchup-btn").forEach((b) =>
+          b.classList.toggle("active", b.dataset.matchupMetric === activeMatchupMetric)
+        );
+        renderMatchupHeatmap(lastMatchesSnapshot);
+      });
+    });
+
+    function abbreviateEstilo(estilo) {
+      const e = (estilo || "").toLowerCase();
+      if (e.includes("posse")) return "Posse";
+      if (e.includes("rápido") || e.includes("rapido")) return "CA Ráp.";
+      if (e.includes("contra-ataque") || e.includes("contra ataque")) return "C-Ataq.";
+      if (e.includes("por fora")) return "Por Fora";
+      if (e.includes("passe longo")) return "P. Longo";
+      return estilo && estilo !== "Não detectado" ? estilo.slice(0, 8) : "—";
+    }
+
+    function getMatchupCellBg(metric, val) {
+      if (metric === "ap") {
+        if (val >= 60) {
+          const a = (0.24 + ((val - 60) / 40) * 0.46).toFixed(2);
+          return `rgba(0, 229, 195, ${a})`;
+        }
+        if (val >= 40) return "rgba(255, 152, 0, 0.34)";
+        const a = (0.26 + ((40 - val) / 40) * 0.44).toFixed(2);
+        return `rgba(255, 92, 119, ${a})`;
+      }
+
+      if (metric === "dcag") {
+        const clamped = Math.max(-5, Math.min(5, val));
+        if (clamped > 0.2) {
+          const a = (0.2 + (clamped / 5) * 0.5).toFixed(2);
+          return `rgba(0, 229, 195, ${a})`;
+        }
+        if (clamped < -0.2) {
+          const a = (0.2 + (Math.abs(clamped) / 5) * 0.5).toFixed(2);
+          return `rgba(255, 92, 119, ${a})`;
+        }
+        return "rgba(255, 152, 0, 0.3)";
+      }
+
+      // metric === "sel"
+      const clamped = Math.max(-50, Math.min(50, val));
+      if (clamped > 3) {
+        const a = (0.2 + (clamped / 50) * 0.5).toFixed(2);
+        return `rgba(0, 229, 195, ${a})`;
+      }
+      if (clamped < -3) {
+        const a = (0.2 + (Math.abs(clamped) / 50) * 0.5).toFixed(2);
+        return `rgba(255, 92, 119, ${a})`;
+      }
+      return "rgba(255, 152, 0, 0.3)";
+    }
+
+    function renderMatchupHeatmap(snapshot) {
+      const cellsMap = new Map();
+      const meuSchemas = new Map(); // key -> { formacao, estilo, total }
+      const advSchemas = new Map(); // key -> { formacao, estilo, total }
+
+      let totalJogos = 0;
+      let totalV = 0;
+      let totalE = 0;
+      let somaDiffCag = 0;
+      let somaGolsMeu = 0;
+      let somaCagMeu = 0;
+      let somaGolsAdv = 0;
+      let somaCagAdv = 0;
+
+      if (snapshot) {
+        snapshot.forEach((docSnap) => {
+          const d = docSnap.data();
+          const meuTat = d.meuTime?.taticaInicial;
+          const advTat = d.adversario?.taticaInicial;
+          const fim = d.scout?.fimPartida;
+
+          if (!meuTat?.formacao || meuTat.formacao === "Não detectado") return;
+          if (!advTat?.formacao || advTat.formacao === "Não detectado") return;
+          if (!fim?.meuTime || !fim?.adversario) return;
+
+          const gMeu = Number(fim.meuTime.gols);
+          const gAdv = Number(fim.adversario.gols);
+          const cagMeu = Number(fim.meuTime.stats?.chutesNoGol || 0);
+          const cagAdv = Number(fim.adversario.stats?.chutesNoGol || 0);
+          if (Number.isNaN(gMeu) || Number.isNaN(gAdv)) return;
+
+          const meuEst = meuTat.estilo || "Outro";
+          const advEst = advTat.estilo || "Outro";
+          const meuKey = `${meuTat.formacao} | ${meuEst}`;
+          const advKey = `${advTat.formacao} | ${advEst}`;
+          const pairKey = `${meuKey}__VS__${advKey}`;
+
+          if (!meuSchemas.has(meuKey)) {
+            meuSchemas.set(meuKey, { formacao: meuTat.formacao, estilo: meuEst, total: 0 });
+          }
+          meuSchemas.get(meuKey).total++;
+
+          if (!advSchemas.has(advKey)) {
+            advSchemas.set(advKey, { formacao: advTat.formacao, estilo: advEst, total: 0 });
+          }
+          advSchemas.get(advKey).total++;
+
+          if (!cellsMap.has(pairKey)) {
+            cellsMap.set(pairKey, {
+              key: pairKey,
+              meuKey,
+              advKey,
+              meuForm: meuTat.formacao,
+              meuEst,
+              advForm: advTat.formacao,
+              advEst,
+              j: 0, v: 0, e: 0, d: 0,
+              diffCag: 0,
+              gMeu: 0, cagMeu: 0,
+              gAdv: 0, cagAdv: 0
+            });
+          }
+
+          const cell = cellsMap.get(pairKey);
+          cell.j++;
+          if (gMeu > gAdv) { cell.v++; totalV++; }
+          else if (gMeu === gAdv) { cell.e++; totalE++; }
+          else { cell.d++; }
+
+          cell.diffCag += (cagMeu - cagAdv);
+          cell.gMeu += gMeu;
+          cell.cagMeu += cagMeu;
+          cell.gAdv += gAdv;
+          cell.cagAdv += cagAdv;
+
+          totalJogos++;
+          somaDiffCag += (cagMeu - cagAdv);
+          somaGolsMeu += gMeu;
+          somaCagMeu += cagMeu;
+          somaGolsAdv += gAdv;
+          somaCagAdv += cagAdv;
+        });
+      }
+
+      if (totalJogos === 0) {
+        dashMatchupKpis.innerHTML = `
+          <div class="dash-kpi-box"><div class="dash-kpi-val">—</div><div class="dash-kpi-lbl">AP Geral</div></div>
+          <div class="dash-kpi-box"><div class="dash-kpi-val">—</div><div class="dash-kpi-lbl">ΔCAG Médio</div></div>
+          <div class="dash-kpi-box"><div class="dash-kpi-val">—</div><div class="dash-kpi-lbl">SEL Médio</div></div>
+        `;
+        dashMatchupCanvas.innerHTML = `<div class="sankey-empty">Registre <strong>MEU TIME</strong>, <strong>ADVERSÁRIO</strong> e <strong>FIM DA PARTIDA</strong> para cruzar os confrontos táticos.</div>`;
+        dashMatchupInspector.innerHTML = `Nenhuma partida completa com ambos os esquemas táticos registrados nesta temporada.`;
+        return;
+      }
+
+      // Calcula AP, ΔCAG e SEL de cada célula
+      const computeCellMetrics = (c) => {
+        const ap = ((3 * c.v + c.e) / (3 * c.j)) * 100;
+        const dcag = c.diffCag / c.j;
+        const tclMeu = c.cagMeu > 0 ? (c.gMeu / c.cagMeu) * 100 : 0;
+        const tclAdv = c.cagAdv > 0 ? (c.gAdv / c.cagAdv) * 100 : 0;
+        const sel = tclMeu - tclAdv;
+        return { ap, dcag, tclMeu, tclAdv, sel };
+      };
+
+      const apGeral = ((3 * totalV + totalE) / (3 * totalJogos)) * 100;
+      const dcagGeral = somaDiffCag / totalJogos;
+      const tclMeuGeral = somaCagMeu > 0 ? (somaGolsMeu / somaCagMeu) * 100 : 0;
+      const tclAdvGeral = somaCagAdv > 0 ? (somaGolsAdv / somaCagAdv) * 100 : 0;
+      const selGeral = tclMeuGeral - tclAdvGeral;
+
+      dashMatchupKpis.innerHTML = `
+        <div class="dash-kpi-box">
+          <div class="dash-kpi-val">${apGeral.toFixed(0)}%</div>
+          <div class="dash-kpi-lbl">AP Geral (${totalJogos}J)</div>
+        </div>
+        <div class="dash-kpi-box">
+          <div class="dash-kpi-val" style="color:${dcagGeral >= 0 ? "var(--accent)" : "var(--danger)"}">${dcagGeral > 0 ? "+" : ""}${dcagGeral.toFixed(1)}</div>
+          <div class="dash-kpi-lbl">ΔCAG Médio</div>
+        </div>
+        <div class="dash-kpi-box">
+          <div class="dash-kpi-val" style="color:${selGeral >= 0 ? "var(--accent)" : "var(--danger)"}">${selGeral > 0 ? "+" : ""}${selGeral.toFixed(0)}%</div>
+          <div class="dash-kpi-lbl">SEL Médio</div>
+        </div>
+      `;
+
+      // Ordena linhas (Meu Time) e colunas (Adversário) por frequência
+      const rows = Array.from(meuSchemas.entries()).sort((a, b) => b[1].total - a[1].total);
+      const cols = Array.from(advSchemas.entries()).sort((a, b) => b[1].total - a[1].total);
+
+      let html = `<table class="matchup-table"><thead><tr><th class="matchup-row-head">Meu \\ Adv</th>`;
+      cols.forEach(([, colInfo]) => {
+        html += `<th class="matchup-col-head">${colInfo.formacao}<br><span style="font-size:0.58rem;opacity:0.85;">${abbreviateEstilo(colInfo.estilo)}</span></th>`;
+      });
+      html += `</tr></thead><tbody>`;
+
+      rows.forEach(([meuKey, rowInfo]) => {
+        html += `<tr><th class="matchup-row-head">${rowInfo.formacao}<br><span style="font-size:0.58rem;color:var(--accent-dim);">${abbreviateEstilo(rowInfo.estilo)}</span></th>`;
+        cols.forEach(([advKey]) => {
+          const pairKey = `${meuKey}__VS__${advKey}`;
+          const cell = cellsMap.get(pairKey);
+          if (!cell) {
+            html += `<td class="matchup-empty-cell">—</td>`;
+            return;
+          }
+
+          const m = computeCellMetrics(cell);
+          let rawVal = m.ap;
+          let fmtVal = `${m.ap.toFixed(0)}%`;
+          if (activeMatchupMetric === "dcag") {
+            rawVal = m.dcag;
+            fmtVal = `${m.dcag > 0 ? "+" : ""}${m.dcag.toFixed(1)}`;
+          } else if (activeMatchupMetric === "sel") {
+            rawVal = m.sel;
+            fmtVal = `${m.sel > 0 ? "+" : ""}${m.sel.toFixed(0)}%`;
+          }
+
+          const bg = getMatchupCellBg(activeMatchupMetric, rawVal);
+          const isSel = selectedMatchupKey === pairKey;
+          html += `
+            <td class="matchup-cell ${isSel ? "selected" : ""}" data-matchup-key="${pairKey}" style="background-color:${bg};">
+              <span class="matchup-val">${fmtVal}</span>
+              <span class="matchup-sub">${cell.j}J (${cell.v}-${cell.e}-${cell.d})</span>
+            </td>
+          `;
+        });
+        html += `</tr>`;
+      });
+
+      html += `</tbody></table>`;
+      dashMatchupCanvas.innerHTML = html;
+
+      dashMatchupCanvas.querySelectorAll(".matchup-cell").forEach((td) => {
+        td.addEventListener("click", () => {
+          const key = td.dataset.matchupKey;
+          selectedMatchupKey = selectedMatchupKey === key ? null : key;
+          renderMatchupHeatmap(lastMatchesSnapshot);
+        });
+      });
+
+      // Inspetor + Guia Pré-Jogo Automatizado
+      const targetCell = (selectedMatchupKey && cellsMap.get(selectedMatchupKey))
+        || Array.from(cellsMap.values()).sort((a, b) => b.j - a.j)[0];
+
+      if (targetCell) {
+        const m = computeCellMetrics(targetCell);
+
+        // Compara todos os seus esquemas já usados contra esse mesmo esquema adversário
+        const alternativas = Array.from(cellsMap.values())
+          .filter((c) => c.advKey === targetCell.advKey)
+          .map((c) => ({ cell: c, m: computeCellMetrics(c) }))
+          .sort((a, b) => (b.m.ap - a.m.ap) || (b.m.dcag - a.m.dcag));
+
+        const melhor = alternativas[0];
+        let guiaTxt = "";
+        if (alternativas.length > 1 && melhor) {
+          guiaTxt = `<strong>Guia Pré-Jogo vs. ${targetCell.advForm} (${targetCell.advEst}):</strong> seu melhor encaixe histórico é <strong>${melhor.cell.meuForm} (${melhor.cell.meuEst})</strong> com AP ${melhor.m.ap.toFixed(0)}% e ΔCAG ${melhor.m.dcag > 0 ? "+" : ""}${melhor.m.dcag.toFixed(1)}.`;
+        } else {
+          guiaTxt = `<strong>Guia Pré-Jogo:</strong> apenas <strong>${targetCell.meuForm} (${targetCell.meuEst})</strong> foi testado contra ${targetCell.advForm} (${targetCell.advEst}) até agora.`;
+        }
+
+        const prefix = selectedMatchupKey ? "CONFRONTO SELECIONADO" : "CONFRONTO MAIS FREQUENTE";
+        dashMatchupInspector.innerHTML = `
+          <div class="dash-inspector-title">${prefix} • ${targetCell.meuForm} (${abbreviateEstilo(targetCell.meuEst)}) × ${targetCell.advForm} (${abbreviateEstilo(targetCell.advEst)})</div>
+          <div>• <strong>Retrospecto:</strong> ${targetCell.v}V-${targetCell.e}E-${targetCell.d}D (${targetCell.j}J) &nbsp;|&nbsp; <strong>AP:</strong> ${m.ap.toFixed(1)}%</div>
+          <div>• <strong>ΔCAG:</strong> ${m.dcag > 0 ? "+" : ""}${m.dcag.toFixed(2)} chutes no alvo/jogo &nbsp;|&nbsp; <strong>SEL:</strong> ${m.sel > 0 ? "+" : ""}${m.sel.toFixed(1)}% (TCL ${m.tclMeu.toFixed(0)}% × ${m.tclAdv.toFixed(0)}%)</div>
+          <div style="margin-top:4px;opacity:0.92;">${guiaTxt}</div>
         `;
       }
     }
