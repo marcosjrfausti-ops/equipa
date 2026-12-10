@@ -195,20 +195,20 @@
       cursor: text;
       display: none;
     }
-    /* Barra de Rodada acima dos blocos */
+    /* Barra de Temporada e Rodada acima dos blocos */
     .rodada-bar {
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 10px;
+      gap: 16px;
+      flex-wrap: wrap;
       margin-top: -6px;
     }
 
-    .rodada-label {
-      font-size: 0.95rem;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      color: var(--accent);
+    .rodada-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
     }
 
     .rodada-select {
@@ -601,8 +601,14 @@
       </header>
 
       <div class="rodada-bar">
-        <label for="select-rodada" class="rodada-label">RODADA</label>
-        <select id="select-rodada" class="rodada-select" aria-label="Selecionar rodada"></select>
+        <div class="rodada-group">
+          <label for="select-temporada" class="rodada-label">TEMP.</label>
+          <select id="select-temporada" class="rodada-select" aria-label="Selecionar temporada"></select>
+        </div>
+        <div class="rodada-group">
+          <label for="select-rodada" class="rodada-label">RODADA</label>
+          <select id="select-rodada" class="rodada-select" aria-label="Selecionar rodada"></select>
+        </div>
       </div>
       <div class="extraction-grid">
         <!-- Bloco 1: MEU TIME (Dropdown persistente no localStorage) -->
@@ -797,6 +803,7 @@
     ];
 
     const STORAGE_KEY_MEU_TIME = "efootball_meu_time_fixo_v1";
+    const STORAGE_KEY_TEMPORADA = "efootball_temporada_atual_v1";
     const STORAGE_KEY_RODADA = "efootball_rodada_atual_v1";
 
     /* Proporções calibradas a partir do extrator.py (referência 2400x1080) */
@@ -860,10 +867,12 @@
     let db = null;
     let analytics = null;
     let currentScreen = "inicio";
+    let unsubscribeMatches = null;
 
     /* -----------------------------------------------------------------------
        [8.3] RODADAS (1º–38º) E DROPDOWNS DOS TIMES
        ----------------------------------------------------------------------- */
+    const selectTemporada = document.getElementById("select-temporada");
     const selectRodada = document.getElementById("select-rodada");
     const selectMeuTime = document.getElementById("select-meuTime");
     const customMeuTime = document.getElementById("custom-meuTime");
@@ -877,7 +886,34 @@
 
     let selectedAdversario = "";
 
+    function populateTemporadaSelect() {
+      selectTemporada.innerHTML = "";
+      for (let i = 1; i <= 50; i++) {
+        const opt = document.createElement("option");
+        opt.value = String(i);
+        opt.textContent = `${i}º`;
+        selectTemporada.appendChild(opt);
+      }
+      const savedTemp = parseInt(localStorage.getItem(STORAGE_KEY_TEMPORADA) || "19", 10);
+      const validTemp = savedTemp >= 1 && savedTemp <= 50 ? savedTemp : 19;
+      selectTemporada.value = String(validTemp);
+    }
+
+    function getSelectedTemporada() {
+      return parseInt(selectTemporada.value, 10) || 19;
+    }
+
+    function getTemporadaDocId(temp = getSelectedTemporada()) {
+      return `T${String(temp).padStart(2, "0")}`;
+    }
+
+    function getRodadaDocId(rodada = getSelectedRodada()) {
+      return `R${String(rodada).padStart(2, "0")}`;
+    }
+
     function populateRodadaSelect() {
+      populateTemporadaSelect();
+
       selectRodada.innerHTML = "";
       for (let i = 1; i <= 38; i++) {
         const opt = document.createElement("option");
@@ -900,6 +936,11 @@
       selectRodada.value = String(proxima);
       localStorage.setItem(STORAGE_KEY_RODADA, String(proxima));
     }
+
+    selectTemporada.addEventListener("change", () => {
+      localStorage.setItem(STORAGE_KEY_TEMPORADA, selectTemporada.value);
+      if (db) subscribeMatches();
+    });
 
     selectRodada.addEventListener("change", () => {
       localStorage.setItem(STORAGE_KEY_RODADA, selectRodada.value);
@@ -1518,32 +1559,65 @@
 
       try {
         const now = new Date();
-        const docId = generateDeterministicId(now);
+        const temporada = getSelectedTemporada();
+        const rodada = getSelectedRodada();
+        const tempId = getTemporadaDocId(temporada);
+        const rodadaId = getRodadaDocId(rodada);
         const meuTimeNome = getSelectedMeuTime();
+        const salvouFim = Boolean(extractionState.fimPartida);
 
+        // Garante o documento da temporada (evita pasta fantasma no console)
+        await setDoc(
+          doc(db, "temporadas", tempId),
+          {
+            temporada,
+            meuTime: meuTimeNome,
+            atualizadoEm: serverTimestamp()
+          },
+          { merge: true }
+        );
+
+        // Monta apenas os campos preenchidos para não apagar dados já salvos na rodada
         const payload = {
-          id: docId,
-          criadoEm: serverTimestamp(),
+          id: rodadaId,
+          temporada,
+          rodada,
+          atualizadoEm: serverTimestamp(),
           dataLocal: now.toLocaleString("pt-BR"),
-          rodada: getSelectedRodada(),
           meuTime: {
             nome: meuTimeNome,
-            taticaInicial: extractionState.meuTime
-          },
-          adversario: {
-            nome: adversarioNome || null,
-            taticaInicial: extractionState.adversario
-          },
-          scout: {
-            primeiroTempo: extractionState.primeiroTempo,
-            fimPartida: extractionState.fimPartida
+            ...(extractionState.meuTime ? { taticaInicial: extractionState.meuTime } : {})
           }
         };
 
-        await setDoc(doc(db, "partidas", docId), payload);
-        showToast("Partida salva (sem imagens).");
+        if (adversarioNome || extractionState.adversario) {
+          payload.adversario = {
+            ...(adversarioNome ? { nome: adversarioNome } : {}),
+            ...(extractionState.adversario ? { taticaInicial: extractionState.adversario } : {})
+          };
+        }
+
+        if (extractionState.primeiroTempo || extractionState.fimPartida) {
+          payload.scout = {
+            ...(extractionState.primeiroTempo ? { primeiroTempo: extractionState.primeiroTempo } : {}),
+            ...(extractionState.fimPartida ? { fimPartida: extractionState.fimPartida } : {})
+          };
+        }
+
+        await setDoc(
+          doc(db, "temporadas", tempId, "partidas", rodadaId),
+          payload,
+          { merge: true }
+        );
+
         resetExtractionForm();
-        advanceRodada();
+
+        if (salvouFim) {
+          advanceRodada();
+          showToast(`${tempId} • ${rodadaId} concluída! Próxima rodada selecionada.`);
+        } else {
+          showToast(`${tempId} • ${rodadaId} salva parcialmente.`);
+        }
       } catch (err) {
         console.error("Erro ao salvar partida:", err);
         showToast("Erro ao salvar no Firestore.");
@@ -1554,15 +1628,24 @@
        [8.8] DASHBOARD EM TEMPO REAL (FIRESTORE onSnapshot)
        ----------------------------------------------------------------------- */
     function subscribeMatches() {
-      const q = query(collection(db, "partidas"), orderBy("criadoEm", "desc"));
-      onSnapshot(
+      if (unsubscribeMatches) {
+        unsubscribeMatches();
+      }
+
+      const tempId = getTemporadaDocId();
+      const q = query(
+        collection(db, "temporadas", tempId, "partidas"),
+        orderBy("rodada", "desc")
+      );
+
+      unsubscribeMatches = onSnapshot(
         q,
         (snapshot) => {
           const listEl = document.getElementById("match-list");
           const counterEl = document.getElementById("dash-counter");
           const count = snapshot.size;
 
-          counterEl.textContent = `${count} ${count === 1 ? "partida registrada" : "partidas registradas"}`;
+          counterEl.textContent = `${tempId} • ${count} ${count === 1 ? "partida registrada" : "partidas registradas"}`;
 
           if (count === 0) {
             listEl.innerHTML = `
