@@ -8217,6 +8217,12 @@
           <marker id="arrow-yellow" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
             <path d="M 1 1.5 L 9 5 L 1 8.5" fill="none" stroke="#ffe838" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
           </marker>
+          <marker id="arrow-pink" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+            <path d="M 1 1.5 L 9 5 L 1 8.5" fill="none" stroke="#ff4db8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+          </marker>
+          <marker id="arrow-orange" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+            <path d="M 1 1.5 L 9 5 L 1 8.5" fill="none" stroke="#ff9800" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+          </marker>
         </defs>
       `;
 
@@ -8247,6 +8253,48 @@
           const cy = toY((p.y + 21) / 2);
 
           svg += `<path d="M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}" fill="none" stroke="#ffe838" stroke-width="2.2" stroke-dasharray="5 4" stroke-linecap="round" opacity="0.92" marker-end="url(#arrow-yellow)" />`;
+        }
+
+        // 3. LATERAL MÓVEL: move bem para o centro + leve diagonal (~15º)
+        if (p.estilo === "Lateral móvel" && (p.pos === "PTE" || p.pos === "PTD" || p.pos === "MLE" || p.pos === "MLD")) {
+          const isLeft = p.pos === "PTE" || p.pos === "MLE" || p.x < 50;
+          const dir = isLeft ? 1 : -1;
+
+          // Seta 1: horizontal em direção ao centro
+          const x1 = toX(p.x + dir * 6);
+          const y1 = toY(p.y);
+          const x2 = toX(p.x + dir * 24);
+          const y2 = toY(p.y);
+
+          // Seta 2: diagonal leve (~15º para cima em direção ao centro)
+          const x1d = toX(p.x + dir * 5.5);
+          const y1d = toY(p.y - 1.5);
+          const x2d = toX(p.x + dir * 22);
+          const y2d = toY(Math.max(6, p.y - 6));
+
+          svg += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#ff4db8" stroke-width="2.2" stroke-dasharray="5 4" stroke-linecap="round" opacity="0.92" marker-end="url(#arrow-pink)" />`;
+          svg += `<line x1="${x1d.toFixed(1)}" y1="${y1d.toFixed(1)}" x2="${x2d.toFixed(1)}" y2="${y2d.toFixed(1)}" stroke="#ff4db8" stroke-width="2.2" stroke-dasharray="5 4" stroke-linecap="round" opacity="0.92" marker-end="url(#arrow-pink)" />`;
+        }
+
+        // 4. ALA PRODUTIVO: profundidade na linha de fundo + diagonal agressiva ao gol
+        if (p.estilo === "Ala produtivo" && (p.pos === "PTE" || p.pos === "PTD")) {
+          const isLeft = p.pos === "PTE" || p.x < 50;
+          const dir = isLeft ? 1 : -1;
+
+          // Seta 1: reta buscando profundidade / linha de fundo
+          const x1 = toX(p.x);
+          const y1 = toY(p.y - 4.5);
+          const x2 = toX(p.x);
+          const y2 = toY(Math.max(4, p.y - 17));
+
+          // Seta 2: diagonal agressiva em direção ao gol
+          const x1d = toX(p.x + dir * 3);
+          const y1d = toY(p.y - 4);
+          const x2d = toX(isLeft ? 36 : 64);
+          const y2d = toY(Math.max(5, p.y - 14.5));
+
+          svg += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#ff9800" stroke-width="2.2" stroke-dasharray="5 4" stroke-linecap="round" opacity="0.92" marker-end="url(#arrow-orange)" />`;
+          svg += `<line x1="${x1d.toFixed(1)}" y1="${y1d.toFixed(1)}" x2="${x2d.toFixed(1)}" y2="${y2d.toFixed(1)}" stroke="#ff9800" stroke-width="2.2" stroke-dasharray="5 4" stroke-linecap="round" opacity="0.92" marker-end="url(#arrow-orange)" />`;
         }
       });
 
