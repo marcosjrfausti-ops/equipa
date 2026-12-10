@@ -445,15 +445,90 @@
 
     .ocr-preview-content {
       margin-top: 10px;
-      max-height: 190px;
+      max-height: 360px;
       overflow-y: auto;
-      white-space: pre-wrap;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 0.72rem;
-      line-height: 1.4;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
       color: #9ff5e8;
     }
 
+    .review-section {
+      border: 1px solid rgba(0, 229, 195, 0.28);
+      border-radius: 8px;
+      padding: 10px;
+      background-color: #030908;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .review-title {
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: var(--accent);
+      border-bottom: 1px solid rgba(0, 229, 195, 0.2);
+      padding-bottom: 5px;
+    }
+
+    .review-tactical-row {
+      display: grid;
+      grid-template-columns: 1fr 1.4fr;
+      gap: 8px;
+    }
+
+    .review-field {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 0.68rem;
+      color: var(--accent-dim);
+    }
+
+    .review-input {
+      width: 100%;
+      background-color: #061311;
+      color: var(--accent);
+      border: 1px solid rgba(0, 229, 195, 0.4);
+      border-radius: 6px;
+      padding: 5px 6px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      text-align: center;
+      outline: none;
+    }
+
+    .review-input:focus {
+      border-color: var(--accent);
+    }
+
+    .review-input.is-missing {
+      border-color: var(--danger);
+      background-color: rgba(255, 92, 119, 0.14);
+      color: #ff9eb0;
+    }
+
+    .review-scout-grid {
+      display: grid;
+      grid-template-columns: 62px 1fr 62px;
+      gap: 5px 8px;
+      align-items: center;
+    }
+
+    .review-scout-head {
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-align: center;
+      color: var(--accent);
+      padding-bottom: 2px;
+    }
+
+    .review-scout-label {
+      font-size: 0.72rem;
+      text-align: center;
+      color: #9ff5e8;
+    }
     /* =========================================================================
        [05] TELA DASHBOARD (ESTRUTURA INICIAL)
        ========================================================================= */
@@ -697,9 +772,9 @@
         <button id="btn-salvar" class="btn btn-primary" type="button" disabled>Salvar Dados</button>
       </div>
 
-      <!-- Caixa discreta para conferir o que foi extraído pelo OCR -->
+      <!-- Painel de conferência e edição rápida antes de salvar -->
       <details id="ocr-preview-box" class="ocr-preview-box">
-        <summary>Ver dados extraídos pelo OCR (diagnóstico)</summary>
+        <summary>Conferir / Editar dados extraídos ▾</summary>
         <div id="ocr-preview-content" class="ocr-preview-content"></div>
       </details>
     </section>
@@ -819,12 +894,6 @@
         y: 8 / 1080,
         w: 450 / 2400,
         h: 82 / 1080
-      },
-      forcaColetiva: {
-        x: 1930 / 2400,
-        y: 230 / 1080,
-        w: 340 / 2400,
-        h: 115 / 1080
       }
     };
     /* Proporções calibradas do extrator_scout.py + Placar + Indicador (2400x1080) */
@@ -853,6 +922,22 @@
       "desarmes",
       "defesas"
     ];
+
+    const SCOUT_LABELS = {
+      posseBola: "Posse (%)",
+      chutes: "Chutes",
+      chutesNoGol: "Chutes a gol",
+      faltas: "Faltas",
+      impedimentos: "Impedimentos",
+      escanteios: "Escanteios",
+      cobrancasFalta: "Cobranças falta",
+      passes: "Passes",
+      passesCertos: "Passes certos",
+      cruzamentos: "Cruzamentos",
+      interceptacoes: "Interceptações",
+      desarmes: "Desarmes",
+      defesas: "Defesas"
+    };
 
     /* -----------------------------------------------------------------------
        [8.2] ESTADO EM MEMÓRIA (APENAS DADOS TEXTUAIS — ZERO IMAGENS SALVAS)
@@ -1199,10 +1284,37 @@
       return txt || "Não detectado";
     }
 
-    function cleanForcaColetiva(rawText) {
-      const digits = rawText.replace(/\D/g, "");
-      const match = digits.match(/\d{4}/);
-      return match ? Number(match[0]) : null;
+    function countMissingScoutFields(scout) {
+      if (!scout) return 0;
+      let missing = 0;
+      if (scout.meuTime.gols === null) missing++;
+      if (scout.adversario.gols === null) missing++;
+      SCOUT_KEYS.forEach((k) => {
+        if (scout.meuTime.stats[k] === null) missing++;
+        if (scout.adversario.stats[k] === null) missing++;
+      });
+      return missing;
+    }
+
+    function refreshCardSummary(slot) {
+      const miniEl = document.getElementById(`tactical-${slot}`);
+      const data = extractionState[slot];
+      if (!miniEl || !data) return;
+
+      if (slot === "meuTime" || slot === "adversario") {
+        miniEl.innerHTML = `<strong>${data.formacao}</strong> • ${data.estilo}`;
+      } else {
+        const gMeu = data.meuTime.gols ?? "?";
+        const gAdv = data.adversario.gols ?? "?";
+        const posse = data.meuTime.stats.posseBola !== null ? `${data.meuTime.stats.posseBola}%` : "?";
+        const chutes = data.meuTime.stats.chutes ?? "?";
+        const missing = countMissingScoutFields(data);
+        miniEl.innerHTML =
+          `<strong>${gMeu} × ${gAdv}</strong> • ${data.momentoDetectado}` +
+          `<br>Posse: ${posse} | Chutes: ${chutes}` +
+          (missing > 0 ? `<br><span style="color:var(--danger)">⚠ ${missing} campo(s) p/ conferir</span>` : "");
+      }
+      miniEl.classList.add("visible");
     }
 
     function updatePreviewAndButton() {
@@ -1221,58 +1333,127 @@
 
       if (!hasAnyData) {
         previewBox.classList.remove("visible");
-        previewContent.textContent = "";
+        previewBox.open = false;
+        previewContent.innerHTML = "";
         return;
       }
 
-      const lines = [];
+      previewContent.innerHTML = "";
+      let totalMissing = 0;
 
-      if (extractionState.meuTime) {
-        const t = extractionState.meuTime;
-        lines.push(
-          `=== MEU TIME (${getSelectedMeuTime()}) ===\n` +
-          `Formação: ${t.formacao}\n` +
-          `Estilo: ${t.estilo}\n` +
-          `Força Coletiva: ${t.forcaColetiva ?? "Não detectado"}`
-        );
-      }
+      const buildTacticalEditor = (slot, titulo) => {
+        const t = extractionState[slot];
+        if (!t) return;
 
-      if (extractionState.adversario) {
-        const t = extractionState.adversario;
-        const advNome = getSelectedAdversario() || "(Adversário não selecionado)";
-        lines.push(
-          `=== ADVERSÁRIO (${advNome}) ===\n` +
-          `Formação: ${t.formacao}\n` +
-          `Estilo: ${t.estilo}\n` +
-          `Força Coletiva: ${t.forcaColetiva ?? "Não detectado"}`
-        );
-      }
+        const sec = document.createElement("div");
+        sec.className = "review-section";
+        sec.innerHTML = `<div class="review-title">${titulo}</div>`;
 
-      const formatScoutPreview = (titulo, scout) => {
-        const meuNome = getSelectedMeuTime();
-        const advNome = getSelectedAdversario() || "Adversário";
-        const meuGols = scout.meuTime.gols ?? "?";
-        const advGols = scout.adversario.gols ?? "?";
-        const linhas = SCOUT_KEYS.map(
-          (k) => `  ${k}: ${scout.meuTime.stats[k]} x ${scout.adversario.stats[k]}`
-        ).join("\n");
-        return (
-          `=== ${titulo} (${scout.momentoDetectado}) ===\n` +
-          `Placar: ${meuNome} ${meuGols} x ${advGols} ${advNome} [Lado: ${scout.ladoMeuTime}]\n` +
-          linhas
-        );
+        const row = document.createElement("div");
+        row.className = "review-tactical-row";
+
+        const wrapForm = document.createElement("label");
+        wrapForm.className = "review-field";
+        wrapForm.textContent = "Formação";
+        const inpForm = document.createElement("input");
+        inpForm.type = "text";
+        inpForm.className = "review-input";
+        inpForm.value = t.formacao;
+        inpForm.addEventListener("input", () => {
+          t.formacao = inpForm.value.trim() || "Não detectado";
+          refreshCardSummary(slot);
+        });
+        wrapForm.appendChild(inpForm);
+
+        const wrapEstilo = document.createElement("label");
+        wrapEstilo.className = "review-field";
+        wrapEstilo.textContent = "Estilo de Jogo";
+        const inpEstilo = document.createElement("input");
+        inpEstilo.type = "text";
+        inpEstilo.className = "review-input";
+        inpEstilo.value = t.estilo;
+        inpEstilo.addEventListener("input", () => {
+          t.estilo = inpEstilo.value.trim() || "Não detectado";
+          refreshCardSummary(slot);
+        });
+        wrapEstilo.appendChild(inpEstilo);
+
+        row.appendChild(wrapForm);
+        row.appendChild(wrapEstilo);
+        sec.appendChild(row);
+        previewContent.appendChild(sec);
       };
 
-      if (extractionState.primeiroTempo) {
-        lines.push(formatScoutPreview("1º TEMPO", extractionState.primeiroTempo));
-      }
+      const buildScoutEditor = (slot, titulo) => {
+        const scout = extractionState[slot];
+        if (!scout) return;
 
-      if (extractionState.fimPartida) {
-        lines.push(formatScoutPreview("FIM DA PARTIDA", extractionState.fimPartida));
-      }
+        totalMissing += countMissingScoutFields(scout);
+
+        const meuNome = getSelectedMeuTime();
+        const advNome = getSelectedAdversario() || "Adversário";
+
+        const sec = document.createElement("div");
+        sec.className = "review-section";
+        sec.innerHTML = `<div class="review-title">${titulo} • ${scout.momentoDetectado} (Lado: ${scout.ladoMeuTime})</div>`;
+
+        const grid = document.createElement("div");
+        grid.className = "review-scout-grid";
+        grid.innerHTML = `
+          <div class="review-scout-head">${meuNome}</div>
+          <div class="review-scout-head">Estatística</div>
+          <div class="review-scout-head">${advNome}</div>
+        `;
+
+        const createNumInput = (val, onChange) => {
+          const inp = document.createElement("input");
+          inp.type = "number";
+          inp.inputMode = "numeric";
+          inp.min = "0";
+          inp.className = "review-input" + (val === null ? " is-missing" : "");
+          inp.placeholder = "?";
+          inp.value = val === null ? "" : String(val);
+          inp.addEventListener("input", () => {
+            const parsed = inp.value === "" ? null : parseInt(inp.value, 10);
+            const cleanVal = Number.isNaN(parsed) ? null : parsed;
+            inp.classList.toggle("is-missing", cleanVal === null);
+            onChange(cleanVal);
+            refreshCardSummary(slot);
+          });
+          return inp;
+        };
+
+        // Linha do Placar (Gols)
+        grid.appendChild(createNumInput(scout.meuTime.gols, (v) => { scout.meuTime.gols = v; }));
+        const lblGols = document.createElement("div");
+        lblGols.className = "review-scout-label";
+        lblGols.innerHTML = "<strong>Gols (Placar)</strong>";
+        grid.appendChild(lblGols);
+        grid.appendChild(createNumInput(scout.adversario.gols, (v) => { scout.adversario.gols = v; }));
+
+        // 13 linhas de estatísticas
+        SCOUT_KEYS.forEach((key) => {
+          grid.appendChild(createNumInput(scout.meuTime.stats[key], (v) => { scout.meuTime.stats[key] = v; }));
+          const lbl = document.createElement("div");
+          lbl.className = "review-scout-label";
+          lbl.textContent = SCOUT_LABELS[key];
+          grid.appendChild(lbl);
+          grid.appendChild(createNumInput(scout.adversario.stats[key], (v) => { scout.adversario.stats[key] = v; }));
+        });
+
+        sec.appendChild(grid);
+        previewContent.appendChild(sec);
+      };
+
+      buildTacticalEditor("meuTime", `MEU TIME (${getSelectedMeuTime()})`);
+      buildTacticalEditor("adversario", `ADVERSÁRIO (${getSelectedAdversario() || "Não selecionado"})`);
+      buildScoutEditor("primeiroTempo", "1º TEMPO");
+      buildScoutEditor("fimPartida", "FIM DA PARTIDA");
 
       previewBox.classList.add("visible");
-      previewContent.textContent = lines.join("\n\n");
+      if (totalMissing > 0) {
+        previewBox.open = true;
+      }
     }
     /* -----------------------------------------------------------------------
        [8.6] RECORTE POR COORDENADAS PROPORCIONAIS + OCR LOCAL (TESSERACT.JS)
@@ -1286,23 +1467,59 @@
       });
     }
 
-    function cropRoiToDataUrl(img, roi, scale = 2.5) {
-      const sx = Math.max(0, Math.floor(img.naturalWidth * roi.x));
-      const sy = Math.max(0, Math.floor(img.naturalHeight * roi.y));
-      const sw = Math.max(1, Math.floor(img.naturalWidth * roi.w));
-      const sh = Math.max(1, Math.floor(img.naturalHeight * roi.h));
+    function cropRoiToDataUrl(img, roi, options = {}) {
+      const {
+        scale = 3,
+        insetX = 0,
+        insetY = 0,
+        padding = 18,
+        invert = false,
+        threshold = null
+      } = options;
+
+      const rawX = img.naturalWidth * roi.x;
+      const rawY = img.naturalHeight * roi.y;
+      const rawW = img.naturalWidth * roi.w;
+      const rawH = img.naturalHeight * roi.h;
+
+      const sx = Math.max(0, Math.floor(rawX + rawW * insetX));
+      const sy = Math.max(0, Math.floor(rawY + rawH * insetY));
+      const sw = Math.max(1, Math.floor(rawW * (1 - insetX * 2)));
+      const sh = Math.max(1, Math.floor(rawH * (1 - insetY * 2)));
+
+      const drawW = Math.round(sw * scale);
+      const drawH = Math.round(sh * scale);
 
       const canvas = document.createElement("canvas");
-      canvas.width = Math.round(sw * scale);
-      canvas.height = Math.round(sh * scale);
+      canvas.width = drawW + padding * 2;
+      canvas.height = drawH + padding * 2;
 
-      const ctx = canvas.getContext("2d");
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
       ctx.imageSmoothingEnabled = true;
-      ctx.filter = "grayscale(100%) contrast(175%)";
-      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+      if (threshold === null) {
+        ctx.filter = "grayscale(100%) contrast(175%)";
+      }
+      ctx.drawImage(img, sx, sy, sw, sh, padding, padding, drawW, drawH);
+
+      if (threshold !== null) {
+        const imgData = ctx.getImageData(padding, padding, drawW, drawH);
+        const d = imgData.data;
+        for (let i = 0; i < d.length; i += 4) {
+          const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+          const isInk = invert ? lum >= threshold : lum < threshold;
+          const v = isInk ? 0 : 255;
+          d[i] = v;
+          d[i + 1] = v;
+          d[i + 2] = v;
+          d[i + 3] = 255;
+        }
+        ctx.putImageData(imgData, padding, padding);
+      }
 
       const dataUrl = canvas.toDataURL("image/png");
-      // Libera buffer do canvas imediatamente
       canvas.width = 0;
       canvas.height = 0;
       return dataUrl;
@@ -1312,26 +1529,19 @@
       const img = await loadImageElement(objectUrl);
 
       statusEl.textContent = "Lendo formação...";
-      const cropFormacao = cropRoiToDataUrl(img, TACTICAL_ROIS.formacao, 2.5);
+      const cropFormacao = cropRoiToDataUrl(img, TACTICAL_ROIS.formacao, { scale: 2.5, padding: 10 });
       const resFormacao = await Tesseract.recognize(cropFormacao, "eng");
 
       statusEl.textContent = "Lendo estilo...";
-      const cropEstilo = cropRoiToDataUrl(img, TACTICAL_ROIS.estilo, 2.5);
+      const cropEstilo = cropRoiToDataUrl(img, TACTICAL_ROIS.estilo, { scale: 2.5, padding: 10 });
       const resEstilo = await Tesseract.recognize(cropEstilo, "por+eng");
-
-      statusEl.textContent = "Lendo força...";
-      const cropForca = cropRoiToDataUrl(img, TACTICAL_ROIS.forcaColetiva, 2.2);
-      const resForca = await Tesseract.recognize(cropForca, "eng");
 
       const rawFormacao = (resFormacao?.data?.text || "").trim();
       const rawEstilo = (resEstilo?.data?.text || "").trim();
-      const rawForca = (resForca?.data?.text || "").trim();
 
       return {
         formacao: cleanFormacao(rawFormacao),
-        estilo: cleanEstiloJogo(rawEstilo),
-        forcaColetiva: cleanForcaColetiva(rawForca),
-        raw: { rawFormacao, rawEstilo, rawForca }
+        estilo: cleanEstiloJogo(rawEstilo)
       };
     }
 
@@ -1343,11 +1553,10 @@
         .trim();
     }
 
-    function parseScoutNumber(rawText, isPercent = false) {
+    function parseScoutNumber(rawText) {
       const digits = (rawText || "").replace(/\D/g, "");
-      if (!digits) return isPercent ? "0%" : 0;
-      const num = parseInt(digits, 10);
-      return isPercent ? `${num}%` : num;
+      if (!digits) return null;
+      return parseInt(digits, 10);
     }
 
     async function extractScoutSlot(objectUrl, slot, statusEl) {
@@ -1358,10 +1567,14 @@
       try {
         // 1. Detecta lado do meu time e momento (Intervalo / Fim de jogo)
         statusEl.textContent = "Lendo cabeçalho...";
-        const cropNomeEsq = cropRoiToDataUrl(img, SCOUT_ROIS.nomeEsq, 2.2);
+        const cropNomeEsq = cropRoiToDataUrl(img, SCOUT_ROIS.nomeEsq, {
+          scale: 2.4, padding: 12, invert: true, threshold: 145
+        });
         const resNomeEsq = await worker.recognize(cropNomeEsq);
 
-        const cropMomento = cropRoiToDataUrl(img, SCOUT_ROIS.momento, 2.5);
+        const cropMomento = cropRoiToDataUrl(img, SCOUT_ROIS.momento, {
+          scale: 2.5, padding: 12, invert: false, threshold: 135
+        });
         const resMomento = await worker.recognize(cropMomento);
 
         const textoEsq = normalizeText(resNomeEsq?.data?.text);
@@ -1374,29 +1587,30 @@
         else if (rawMomento.includes("fim")) momentoDetectado = "Fim de jogo";
         else if (resMomento?.data?.text?.trim()) momentoDetectado = resMomento.data.text.trim();
 
-        // 2. Restringe OCR para números e % (linha única) — igual ao allowlist do Python
+        // 2. Modo palavra/token único (PSM 8) só com números e %
         await worker.setParameters({
           tessedit_char_whitelist: "0123456789%",
-          tessedit_pageseg_mode: "7"
+          tessedit_pageseg_mode: "8"
         });
 
-        // 3. Placar (esquerda e direita)
+        // 3. Placar (texto preto no fundo amarelo — corta bordas escuras com inset)
         statusEl.textContent = "Lendo placar...";
-        const resPlacarEsq = await worker.recognize(cropRoiToDataUrl(img, SCOUT_ROIS.placarEsq, 3));
-        const resPlacarDir = await worker.recognize(cropRoiToDataUrl(img, SCOUT_ROIS.placarDir, 3));
-        const golsEsq = parseScoutNumber(resPlacarEsq?.data?.text, false);
-        const golsDir = parseScoutNumber(resPlacarDir?.data?.text, false);
+        const placarOpts = { scale: 3.5, insetX: 0.16, insetY: 0.12, padding: 22, invert: false, threshold: 135 };
+        const resPlacarEsq = await worker.recognize(cropRoiToDataUrl(img, SCOUT_ROIS.placarEsq, placarOpts));
+        const resPlacarDir = await worker.recognize(cropRoiToDataUrl(img, SCOUT_ROIS.placarDir, placarOpts));
+        const golsEsq = parseScoutNumber(resPlacarEsq?.data?.text);
+        const golsDir = parseScoutNumber(resPlacarDir?.data?.text);
 
-        // 4. Fatia as 13 linhas de estatísticas (esquerda e direita)
+        // 4. 13 linhas da tabela (texto branco no fundo azul — inverte, binariza e corta linhas amarelas)
         const statsEsq = {};
         const statsDir = {};
         const fatiaAlturaEsq = SCOUT_ROIS.numEsq.h / 13;
         const fatiaAlturaDir = SCOUT_ROIS.numDir.h / 13;
+        const statOpts = { scale: 3.5, insetX: 0.08, insetY: 0.14, padding: 20, invert: true, threshold: 155 };
 
         for (let i = 0; i < 13; i++) {
           statusEl.textContent = `Lendo stats ${i + 1}/13`;
           const key = SCOUT_KEYS[i];
-          const isPercent = i === 0;
 
           const roiEsq = {
             x: SCOUT_ROIS.numEsq.x,
@@ -1411,14 +1625,13 @@
             h: fatiaAlturaDir
           };
 
-          const resE = await worker.recognize(cropRoiToDataUrl(img, roiEsq, 3.2));
-          const resD = await worker.recognize(cropRoiToDataUrl(img, roiDir, 3.2));
+          const resE = await worker.recognize(cropRoiToDataUrl(img, roiEsq, statOpts));
+          const resD = await worker.recognize(cropRoiToDataUrl(img, roiDir, statOpts));
 
-          statsEsq[key] = parseScoutNumber(resE?.data?.text, isPercent);
-          statsDir[key] = parseScoutNumber(resD?.data?.text, isPercent);
+          statsEsq[key] = parseScoutNumber(resE?.data?.text);
+          statsDir[key] = parseScoutNumber(resD?.data?.text);
         }
 
-        // Alerta suave se o print parecer estar no bloco invertido
         if (slot === "primeiroTempo" && momentoDetectado === "Fim de jogo") {
           showToast("Atenção: print de 'Fim de jogo' subido no bloco 1º TEMPO.");
         } else if (slot === "fimPartida" && momentoDetectado === "Intervalo") {
@@ -1456,25 +1669,12 @@
 
       try {
         if (slot === "meuTime" || slot === "adversario") {
-          const tacticalData = await extractTacticalSlot(tempObjectUrl, statusEl);
-          extractionState[slot] = tacticalData;
-
-          const miniEl = document.getElementById(`tactical-${slot}`);
-          miniEl.innerHTML =
-            `<strong>${tacticalData.formacao}</strong> • ${tacticalData.estilo}` +
-            (tacticalData.forcaColetiva ? `<br>Força: ${tacticalData.forcaColetiva}` : "");
-          miniEl.classList.add("visible");
+          extractionState[slot] = await extractTacticalSlot(tempObjectUrl, statusEl);
         } else {
-          const scoutData = await extractScoutSlot(tempObjectUrl, slot, statusEl);
-          extractionState[slot] = scoutData;
-
-          const miniEl = document.getElementById(`tactical-${slot}`);
-          miniEl.innerHTML =
-            `<strong>${scoutData.meuTime.gols} × ${scoutData.adversario.gols}</strong> • ${scoutData.momentoDetectado}` +
-            `<br>Posse: ${scoutData.meuTime.stats.posseBola} | Chutes: ${scoutData.meuTime.stats.chutes}`;
-          miniEl.classList.add("visible");
+          extractionState[slot] = await extractScoutSlot(tempObjectUrl, slot, statusEl);
         }
 
+        refreshCardSummary(slot);
         card.classList.remove("processing");
         card.classList.add("done");
         iconEl.textContent = "✓";
