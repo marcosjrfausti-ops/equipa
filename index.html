@@ -1720,6 +1720,27 @@
           Toque em qualquer partida (bolha) para inspecionar <strong>PPDA</strong>, <strong>IPE</strong> e <strong>LD</strong> (tamanho da bolha).
         </div>
       </div>
+      <!-- 4.1 Gráfico de Delta de Intervalo (Dumbbell: 1T vs. 2T + IIDS) -->
+      <div id="dash-delta-card" class="dash-card">
+        <div class="dash-card-head">
+          <div class="dash-card-title">Delta de Intervalo (1T → 2T) &amp; IIDS</div>
+          <div class="matrix-legend">
+            <span class="matrix-legend-item"><span class="matrix-legend-dot" style="background:transparent;border:1.5px solid #94a3b8;"></span>1º Tempo</span>
+            <span class="matrix-legend-item"><span class="matrix-legend-dot" style="background:#00e5c3;"></span>2º Tempo (Melhora)</span>
+            <span class="matrix-legend-item"><span class="matrix-legend-dot" style="background:#ff5c77;"></span>2º Tempo (Queda)</span>
+          </div>
+        </div>
+
+        <div id="dash-delta-kpis" class="dash-kpi-strip"></div>
+
+        <div class="matrix-wrap" style="padding: 10px 8px;">
+          <div id="dash-delta-canvas"></div>
+        </div>
+
+        <div id="dash-delta-inspector" class="dash-zone-inspector">
+          Salve os scouts de <strong>1º TEMPO</strong> e <strong>FIM DA PARTIDA</strong> para isolar o rendimento do 2º tempo.
+        </div>
+      </div>
       <div id="match-list" class="match-list">
         <div class="dash-empty">
           Nenhuma extração salva ainda.<br />
@@ -3085,6 +3106,7 @@
           renderFunnelConstruction(snapshot);
           renderPossessionMatrix(snapshot);
           renderPressureRadar(snapshot);
+          renderIntervalDelta(snapshot);
 
           const listEl = document.getElementById("match-list");
           const counterEl = document.getElementById("dash-counter");
@@ -4711,6 +4733,229 @@
           <div style="margin-top:4px;opacity:0.92;">${diag}</div>
         `;
       }
+    }
+    /* -----------------------------------------------------------------------
+       [8.15] DASHBOARD 4.1: DELTA DE INTERVALO (DUMBBELL 1T vs 2T) + IIDS
+       ----------------------------------------------------------------------- */
+    const dashDeltaKpis = document.getElementById("dash-delta-kpis");
+    const dashDeltaCanvas = document.getElementById("dash-delta-canvas");
+    const dashDeltaInspector = document.getElementById("dash-delta-inspector");
+
+    function renderIntervalDelta(snapshot) {
+      let validGames = 0;
+
+      // Acumuladores 1T e 2T (M_2T = M_Fim - M_1T)
+      const acc = {
+        chutes1: 0, chutes2: 0,
+        chutesGol1: 0, chutesGol2: 0,
+        passes1: 0, passes2: 0,
+        acoesDef1: 0, acoesDef2: 0,
+        gols1: 0, gols2: 0,
+        golsSof1: 0, golsSof2: 0,
+        passesAdv1: 0, passesAdv2: 0,
+        ppdaDen1: 0, ppdaDen2: 0
+      };
+
+      // Acumuladores de Titulares vs. Reservas no 2º Tempo (IIDS)
+      let gols2TRegistrados = 0;
+      let golsRes2T = 0;
+      let assistResParaTit2T = 0;
+
+      if (snapshot) {
+        snapshot.forEach((docSnap) => {
+          const d = docSnap.data();
+          const ht = d.scout?.primeiroTempo;
+          const ft = d.scout?.fimPartida;
+
+          if (ht?.meuTime?.stats && ft?.meuTime?.stats && ht?.adversario?.stats && ft?.adversario?.stats) {
+            validGames++;
+            const m1 = ht.meuTime.stats;
+            const mF = ft.meuTime.stats;
+            const a1 = ht.adversario.stats;
+            const aF = ft.adversario.stats;
+
+            const c1 = Number(m1.chutes || 0);
+            const c2 = Math.max(0, Number(mF.chutes || 0) - c1);
+            const cg1 = Number(m1.chutesNoGol || 0);
+            const cg2 = Math.max(0, Number(mF.chutesNoGol || 0) - cg1);
+            const p1 = Number(m1.passesCertos || 0);
+            const p2 = Math.max(0, Number(mF.passesCertos || 0) - p1);
+
+            const des1 = Number(m1.desarmes || 0);
+            const des2 = Math.max(0, Number(mF.desarmes || 0) - des1);
+            const int1 = Number(m1.interceptacoes || 0);
+            const int2 = Math.max(0, Number(mF.interceptacoes || 0) - int1);
+            const fal1 = Number(m1.faltas || 0);
+            const fal2 = Math.max(0, Number(mF.faltas || 0) - fal1);
+
+            const g1 = Number(ht.meuTime.gols || 0);
+            const g2 = Math.max(0, Number(ft.meuTime.gols || 0) - g1);
+            const gs1 = Number(ht.adversario.gols || 0);
+            const gs2 = Math.max(0, Number(ft.adversario.gols || 0) - gs1);
+
+            const pAdv1 = Number(a1.passes || 0);
+            const pAdv2 = Math.max(0, Number(aF.passes || 0) - pAdv1);
+
+            acc.chutes1 += c1; acc.chutes2 += c2;
+            acc.chutesGol1 += cg1; acc.chutesGol2 += cg2;
+            acc.passes1 += p1; acc.passes2 += p2;
+            acc.acoesDef1 += (des1 + int1); acc.acoesDef2 += (des2 + int2);
+            acc.gols1 += g1; acc.gols2 += g2;
+            acc.golsSof1 += gs1; acc.golsSof2 += gs2;
+            acc.passesAdv1 += pAdv1; acc.passesAdv2 += pAdv2;
+            acc.ppdaDen1 += (des1 + int1 + fal1); acc.ppdaDen2 += (des2 + int2 + fal2);
+          }
+
+          // Coleta eventos de gol no 2T para o IIDS
+          if (Array.isArray(d.gols)) {
+            d.gols.forEach((g) => {
+              const is2T = g.tempo === "2T" || (g.minuto !== null && Number(g.minuto) > 45);
+              if (g.time === "meuTime" && is2T) {
+                gols2TRegistrados++;
+                if (g.statusMarcador === "R") {
+                  golsRes2T++;
+                } else if (g.statusMarcador === "T" && g.temAssistencia && g.statusAssistente === "R") {
+                  assistResParaTit2T++;
+                }
+              }
+            });
+          }
+        });
+      }
+
+      if (validGames === 0) {
+        dashDeltaKpis.innerHTML = `
+          <div class="dash-kpi-box"><div class="dash-kpi-val">—</div><div class="dash-kpi-lbl">Δ TCL</div></div>
+          <div class="dash-kpi-box"><div class="dash-kpi-val">—</div><div class="dash-kpi-lbl">Δ PPDA</div></div>
+          <div class="dash-kpi-box"><div class="dash-kpi-val">—</div><div class="dash-kpi-lbl">IIDS (Banco)</div></div>
+        `;
+        dashDeltaCanvas.innerHTML = `<div class="sankey-empty">Salve ambos os scouts (<strong>1º TEMPO</strong> e <strong>FIM DA PARTIDA</strong>) para calcular o Delta de Intervalo.</div>`;
+        dashDeltaInspector.innerHTML = `Nenhuma partida com 1º Tempo + Fim de Jogo registrados nesta temporada.`;
+        return;
+      }
+
+      // Médias e taxas consolidadas
+      const tcl1 = acc.chutesGol1 > 0 ? (acc.gols1 / acc.chutesGol1) * 100 : 0;
+      const tcl2 = acc.chutesGol2 > 0 ? (acc.gols2 / acc.chutesGol2) * 100 : 0;
+      const deltaTcl = tcl2 - tcl1;
+
+      const ppda1 = acc.ppdaDen1 > 0 ? acc.passesAdv1 / acc.ppdaDen1 : 0;
+      const ppda2 = acc.ppdaDen2 > 0 ? acc.passesAdv2 / acc.ppdaDen2 : 0;
+      const deltaPpda = ppda2 - ppda1;
+
+      const impactoBanco2T = golsRes2T + assistResParaTit2T;
+      const iids = gols2TRegistrados > 0 ? (impactoBanco2T / gols2TRegistrados) * 100 : 0;
+      const titPuros2T = Math.max(0, gols2TRegistrados - impactoBanco2T);
+
+      const fmtDelta = (v, unit = "", dec = 1) => `${v > 0 ? "+" : ""}${v.toFixed(dec)}${unit}`;
+
+      dashDeltaKpis.innerHTML = `
+        <div class="dash-kpi-box">
+          <div class="dash-kpi-val" style="color:${deltaTcl >= 0 ? "var(--accent)" : "var(--danger)"}">${fmtDelta(deltaTcl, "%", 0)}</div>
+          <div class="dash-kpi-lbl">Δ TCL (2T−1T)</div>
+        </div>
+        <div class="dash-kpi-box">
+          <div class="dash-kpi-val" style="color:${deltaPpda <= 0 ? "var(--accent)" : "var(--opp)"}">${fmtDelta(deltaPpda, "", 1)}</div>
+          <div class="dash-kpi-lbl">Δ PPDA (2T−1T)</div>
+        </div>
+        <div class="dash-kpi-box">
+          <div class="dash-kpi-val" style="color:#ffe599;">${gols2TRegistrados > 0 ? `${iids.toFixed(0)}%` : "—"}</div>
+          <div class="dash-kpi-lbl">IIDS (Banco 2T)</div>
+        </div>
+      `;
+
+      // Linhas do Gráfico de Halteres (Dumbbell)
+      const rows = [
+        { label: "Chutes", v1: acc.chutes1 / validGames, v2: acc.chutes2 / validGames, unit: "", dec: 1, lowerIsBetter: false },
+        { label: "Chutes a Gol", v1: acc.chutesGol1 / validGames, v2: acc.chutesGol2 / validGames, unit: "", dec: 1, lowerIsBetter: false },
+        { label: "Passes Certos", v1: acc.passes1 / validGames, v2: acc.passes2 / validGames, unit: "", dec: 0, lowerIsBetter: false },
+        { label: "Des. + Interc.", v1: acc.acoesDef1 / validGames, v2: acc.acoesDef2 / validGames, unit: "", dec: 1, lowerIsBetter: false },
+        { label: "TCL (%)", v1: tcl1, v2: tcl2, unit: "%", dec: 0, lowerIsBetter: false },
+        { label: "PPDA", v1: ppda1, v2: ppda2, unit: "", dec: 1, lowerIsBetter: true }
+      ];
+
+      const svgW = 320;
+      const rowH = 30;
+      const topPad = 8;
+      const labelW = 78;
+      const trackL = labelW + 6;
+      const trackR = svgW - 52;
+      const trackW = trackR - trackL;
+      const dumbbellH = topPad + rows.length * rowH + 6;
+
+      let svg = "";
+      rows.forEach((r, idx) => {
+        const y = topPad + idx * rowH + rowH / 2;
+        const maxVal = Math.max(r.v1, r.v2, 1) * 1.15;
+        const x1 = trackL + (r.v1 / maxVal) * trackW;
+        const x2 = trackL + (r.v2 / maxVal) * trackW;
+
+        const diff = r.v2 - r.v1;
+        const improved = r.lowerIsBetter ? diff <= 0 : diff >= 0;
+        const color = Math.abs(diff) < 0.05 ? "#94a3b8" : improved ? "#00e5c3" : "#ff5c77";
+
+        svg += `
+          <text x="${labelW}" y="${y + 3}" text-anchor="end" fill="#b4fff2" font-size="8.5" font-weight="600">${r.label}</text>
+          <line x1="${trackL}" y1="${y}" x2="${trackR}" y2="${y}" stroke="rgba(255,255,255,0.1)" stroke-width="2" stroke-linecap="round" />
+          <line x1="${x1.toFixed(1)}" y1="${y}" x2="${x2.toFixed(1)}" y2="${y}" stroke="${color}" stroke-width="2.6" stroke-linecap="round" />
+          <circle cx="${x1.toFixed(1)}" cy="${y}" r="4" fill="#030807" stroke="#94a3b8" stroke-width="1.6" />
+          <circle cx="${x2.toFixed(1)}" cy="${y}" r="4.5" fill="${color}" />
+          <text x="${trackR + 6}" y="${y + 3}" fill="${color}" font-size="8.5" font-weight="700">${fmtDelta(diff, r.unit, r.dec)}</text>
+        `;
+      });
+
+      // Barra empilhada de decomposição do 2º Tempo (Titulares vs. Reservas — IIDS)
+      const pctRes = gols2TRegistrados > 0 ? iids : 0;
+      const pctTit = gols2TRegistrados > 0 ? 100 - pctRes : 0;
+      const tcl2Res = (tcl2 * pctRes) / 100;
+      const tcl2Tit = tcl2 - tcl2Res;
+
+      const stackedHtml = `
+        <div style="margin-top:10px;padding-top:8px;border-top:1px dashed rgba(0,229,195,0.25);">
+          <div style="display:flex;justify-content:space-between;font-size:0.68rem;font-weight:700;margin-bottom:5px;color:#b4fff2;">
+            <span>Decomposição 2T (Gols &amp; TCL<sub>2T</sub>: ${tcl2.toFixed(0)}%)</span>
+            <span style="color:#ffe599;">IIDS: ${gols2TRegistrados > 0 ? `${iids.toFixed(0)}%` : "—"}</span>
+          </div>
+          <div style="display:flex;height:18px;border-radius:6px;overflow:hidden;background:#081614;border:1px solid rgba(0,229,195,0.3);font-size:0.64rem;font-weight:800;">
+            ${
+              gols2TRegistrados > 0
+                ? `<div style="width:${pctTit.toFixed(1)}%;background:rgba(0,229,195,0.75);color:#000;display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden;">${pctTit >= 22 ? `Tit. ${titPuros2T}G (${tcl2Tit.toFixed(0)}%)` : ""}</div>
+                   <div style="width:${pctRes.toFixed(1)}%;background:#ff9800;color:#000;display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden;">${pctRes >= 22 ? `Res. ${impactoBanco2T}G (${tcl2Res.toFixed(0)}%)` : ""}</div>`
+                : `<div style="width:100%;color:var(--accent-dim);display:flex;align-items:center;justify-content:center;">Sem gols registrados no 2º tempo</div>`
+            }
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:0.62rem;color:var(--accent-dim);margin-top:4px;">
+            <span>Titulares remanescentes: ${titPuros2T} gol(s)</span>
+            <span>Banco (Gols R + Assist R→T): ${golsRes2T}G + ${assistResParaTit2T}A</span>
+          </div>
+        </div>
+      `;
+
+      dashDeltaCanvas.innerHTML = `<svg viewBox="0 0 ${svgW} ${dumbbellH}" style="width:100%;display:block;">${svg}</svg>${stackedHtml}`;
+
+      // Diagnóstico Tático (Fadiga / PPDA + Mérito das Trocas vs. Ajuste de Intervalo)
+      const diagParts = [];
+      if (deltaPpda >= 3 && acc.golsSof2 > acc.golsSof1) {
+        diagParts.push(`<strong>Alerta de Fadiga:</strong> O PPDA subiu ${fmtDelta(deltaPpda)} no 2T acompanhado de mais gols sofridos (${acc.golsSof1} → ${acc.golsSof2}). Renove o fôlego do meio-campo aos 60 minutos.`);
+      } else if (deltaPpda <= -1.5) {
+        diagParts.push(`<strong>Pressão Crescente:</strong> A equipe manteve/aumentou a intensidade sem bola no 2T (PPDA ${ppda1.toFixed(1)} → ${ppda2.toFixed(1)}).`);
+      }
+
+      if (gols2TRegistrados > 0) {
+        if (iids >= 50) {
+          diagParts.push(`<strong>Mérito das Substituições (IIDS ${iids.toFixed(0)}%):</strong> O banco decidiu a maioria dos gols no 2T (${golsRes2T}G de reservas + ${assistResParaTit2T}A de reservas p/ titulares).`);
+        } else if (deltaTcl > 0) {
+          diagParts.push(`<strong>Mérito de Ajuste Tático:</strong> A letalidade subiu no 2T (${tcl1.toFixed(0)}% → ${tcl2.toFixed(0)}%) com protagonismo dos titulares remanescentes (IIDS ${iids.toFixed(0)}%).`);
+        } else {
+          diagParts.push(`<strong>Impacto do Banco:</strong> IIDS em ${iids.toFixed(0)}% (${impactoBanco2T} de ${gols2TRegistrados} gols no 2T com participação direta de reservas).`);
+        }
+      }
+
+      dashDeltaInspector.innerHTML = `
+        <div class="dash-inspector-title">DIAGNÓSTICO PÓS-INTERVALO (${validGames} ${validGames === 1 ? "jogo" : "jogos"})</div>
+        <div>• <strong>TCL:</strong> 1T ${tcl1.toFixed(0)}% → 2T ${tcl2.toFixed(0)}% &nbsp;|&nbsp; <strong>PPDA:</strong> 1T ${ppda1.toFixed(1)} → 2T ${ppda2.toFixed(1)}</div>
+        <div style="margin-top:4px;opacity:0.92;">${diagParts.join("<br>")}</div>
+      `;
     }
     // Inicializa dropdowns, G/A e Firebase
     populateTeamSelects();
