@@ -6408,6 +6408,8 @@
             const isDecisivo = diffBefore === -1 || diffBefore === 0;
             scoreMeu++;
 
+            if (dashFilters.player !== "ALL" && g.marcador !== dashFilters.player && !(g.temAssistencia && g.assistente === dashFilters.player)) return;
+
             const stGol = g.statusMarcador;
             if (stGol !== "T" && stGol !== "R") return;
             totalGolsComStatus++;
