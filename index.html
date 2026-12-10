@@ -1941,6 +1941,30 @@
           Toque em qualquer ciclo para inspecionar <strong>μ</strong>, <strong>σ</strong> (estabilidade) e <strong>Δ%</strong> entre blocos.
         </div>
       </div>
+      <!-- 11. Matriz de Sinergia Banco–Campo e Peso Decisivo (Clutch Index) -->
+      <div id="dash-clutch-card" class="dash-card">
+        <div class="dash-card-head">
+          <div class="dash-card-title">Sinergia Banco–Campo &amp; Clutch Index</div>
+          <div class="matrix-legend">
+            <span class="matrix-legend-item"><span class="matrix-legend-dot" style="background:#00e5c3;"></span>Gol Decisivo (Empate/Virada)</span>
+            <span class="matrix-legend-item"><span class="matrix-legend-dot" style="background:#ff9800;"></span>Gol de Margem</span>
+          </div>
+        </div>
+
+        <div id="dash-clutch-kpis" class="dash-kpi-strip"></div>
+
+        <div class="matchup-scroll">
+          <div id="dash-clutch-matrix"></div>
+        </div>
+
+        <div class="matrix-wrap" style="padding: 10px 8px;">
+          <div id="dash-clutch-bars"></div>
+        </div>
+
+        <div id="dash-clutch-inspector" class="dash-zone-inspector">
+          Registre o <strong>STATUS (T/R)</strong> e os minutos na seção <strong>G/A</strong> para calcular <strong>TIT<sub>banco</sub></strong>, <strong>IGD<sub>banco</sub></strong> e <strong>IRI<sub>banco</sub></strong>.
+        </div>
+      </div>
       <div id="match-list" class="match-list">
         <div class="dash-empty">
           Nenhuma extração salva ainda.<br />
@@ -3311,6 +3335,7 @@
           renderMatchupHeatmap(snapshot);
           renderOffensiveRoleMap(snapshot);
           renderControlChart(snapshot);
+          renderBenchSynergyClutch(snapshot);
 
           const listEl = document.getElementById("match-list");
           const counterEl = document.getElementById("dash-counter");
@@ -6141,6 +6166,228 @@
         <div class="dash-inspector-title">${prefix} • ${target.label} (${target.n} ${target.n === 1 ? "jogo" : "jogos"}) — ${meta.name}</div>
         <div>• <strong>Média (μ):</strong> ${target.mu.toFixed(meta.dec)}${meta.unit} &nbsp;|&nbsp; <strong>Desvio Padrão (σ):</strong> ±${target.sigma.toFixed(meta.dec)}${meta.unit}</div>
         <div style="margin-top:4px;opacity:0.92;">${diag.join("<br>")}</div>
+      `;
+    }
+    /* -----------------------------------------------------------------------
+       [8.20] DASHBOARD 11: MATRIZ DE SINERGIA BANCO–CAMPO & CLUTCH INDEX
+       ----------------------------------------------------------------------- */
+    const dashClutchKpis = document.getElementById("dash-clutch-kpis");
+    const dashClutchMatrix = document.getElementById("dash-clutch-matrix");
+    const dashClutchBars = document.getElementById("dash-clutch-bars");
+    const dashClutchInspector = document.getElementById("dash-clutch-inspector");
+
+    function sortMatchGoalsChronologically(gols) {
+      return [...gols].sort((a, b) => {
+        const tA = a.tempo === "2T" ? 2 : 1;
+        const tB = b.tempo === "2T" ? 2 : 1;
+        if (tA !== tB) return tA - tB;
+        const mA = a.minuto ?? 999;
+        const mB = b.minuto ?? 999;
+        if (mA !== mB) return mA - mB;
+        const acA = Number(a.acrescimo || 0);
+        const acB = Number(b.acrescimo || 0);
+        if (acA !== acB) return acA - acB;
+        return Number(a.ordem || 0) - Number(b.ordem || 0);
+      });
+    }
+
+    function renderBenchSynergyClutch(snapshot) {
+      // Matriz 2x3: linhas = autor (T | R), colunas = origem (assistT | assistR | solo)
+      const mat = {
+        T: { assistT: 0, assistR: 0, solo: 0 },
+        R: { assistT: 0, assistR: 0, solo: 0 }
+      };
+
+      // Contexto de placar (Decisivo vs. Margem)
+      let resDecisivos = 0;
+      let resMargem = 0;
+      let titDecisivos = 0;
+      let titMargem = 0;
+      let totalGolsComStatus = 0;
+
+      if (snapshot) {
+        snapshot.forEach((docSnap) => {
+          const d = docSnap.data();
+          if (!Array.isArray(d.gols) || d.gols.length === 0) return;
+
+          const ordered = sortMatchGoalsChronologically(d.gols);
+          let scoreMeu = 0;
+          let scoreAdv = 0;
+
+          ordered.forEach((g) => {
+            if (g.time === "adversario") {
+              scoreAdv++;
+              return;
+            }
+            if (g.time !== "meuTime") return;
+
+            const diffBefore = scoreMeu - scoreAdv;
+            // Gol decisivo: empata (-1 -> 0) ou coloca o time na frente / vira (0 -> +1)
+            const isDecisivo = diffBefore === -1 || diffBefore === 0;
+            scoreMeu++;
+
+            const stGol = g.statusMarcador;
+            if (stGol !== "T" && stGol !== "R") return;
+            totalGolsComStatus++;
+
+            if (stGol === "R") {
+              if (isDecisivo) resDecisivos++;
+              else resMargem++;
+            } else {
+              if (isDecisivo) titDecisivos++;
+              else titMargem++;
+            }
+
+            if (g.temAssistencia && (g.statusAssistente === "T" || g.statusAssistente === "R")) {
+              if (g.statusAssistente === "T") mat[stGol].assistT++;
+              else mat[stGol].assistR++;
+            } else if (!g.temAssistencia) {
+              mat[stGol].solo++;
+            }
+          });
+        });
+      }
+
+      const totalGolsRes = mat.R.assistT + mat.R.assistR + mat.R.solo;
+      const totalPartRes = totalGolsRes + mat.T.assistR; // Todos os gols com participação de reservas
+      const integracao = mat.R.assistT + mat.T.assistR;  // (T -> R) + (R -> T)
+
+      if (totalGolsComStatus === 0) {
+        dashClutchKpis.innerHTML = `
+          <div class="dash-kpi-box"><div class="dash-kpi-val">—</div><div class="dash-kpi-lbl">TIT Banco</div></div>
+          <div class="dash-kpi-box"><div class="dash-kpi-val">—</div><div class="dash-kpi-lbl">IGD Banco</div></div>
+          <div class="dash-kpi-box"><div class="dash-kpi-val">—</div><div class="dash-kpi-lbl">IRI Banco</div></div>
+        `;
+        dashClutchMatrix.innerHTML = `<div class="sankey-empty">Marque o <strong>STATUS (T/R)</strong> nos cards de G/A para gerar a Matriz 2×3.</div>`;
+        dashClutchBars.innerHTML = `<div class="sankey-empty" style="padding:10px;">Sem dados de contexto de placar ainda.</div>`;
+        dashClutchInspector.innerHTML = `Nenhum gol com status Titular/Reserva registrado nesta temporada.`;
+        return;
+      }
+
+      const titBanco = totalPartRes > 0 ? (integracao / totalPartRes) * 100 : null;
+      const igdBanco = totalGolsRes > 0 ? (resDecisivos / totalGolsRes) * 100 : null;
+      const iriBanco = totalGolsRes > 0 ? (mat.R.solo / totalGolsRes) * 100 : null;
+
+      dashClutchKpis.innerHTML = `
+        <div class="dash-kpi-box">
+          <div class="dash-kpi-val">${titBanco !== null ? `${titBanco.toFixed(0)}%` : "—"}</div>
+          <div class="dash-kpi-lbl">TIT Banco</div>
+        </div>
+        <div class="dash-kpi-box">
+          <div class="dash-kpi-val" style="color:#ffe599;">${igdBanco !== null ? `${igdBanco.toFixed(0)}%` : "—"}</div>
+          <div class="dash-kpi-lbl">IGD (Clutch)</div>
+        </div>
+        <div class="dash-kpi-box">
+          <div class="dash-kpi-val" style="color:var(--opp);">${iriBanco !== null ? `${iriBanco.toFixed(0)}%` : "—"}</div>
+          <div class="dash-kpi-lbl">IRI (Solo)</div>
+        </div>
+      `;
+
+      // Renderiza Matriz de Autoria 2x3
+      const maxCell = Math.max(
+        1,
+        mat.T.assistT, mat.T.assistR, mat.T.solo,
+        mat.R.assistT, mat.R.assistR, mat.R.solo
+      );
+
+      const renderCell = (val, isBenchRow) => {
+        const pct = ((val / totalGolsComStatus) * 100).toFixed(0);
+        const alpha = val > 0 ? (0.16 + (val / maxCell) * 0.54).toFixed(2) : "0.04";
+        const bg = isBenchRow
+          ? `rgba(255, 152, 0, ${alpha})`
+          : `rgba(0, 229, 195, ${alpha})`;
+        return `
+          <td class="matchup-cell" style="background-color:${bg};cursor:default;">
+            <span class="matchup-val">${val}</span>
+            <span class="matchup-sub">${pct}%</span>
+          </td>
+        `;
+      };
+
+      dashClutchMatrix.innerHTML = `
+        <table class="matchup-table">
+          <thead>
+            <tr>
+              <th class="matchup-row-head">Autor \\ Origem</th>
+              <th class="matchup-col-head">Assist. Titular</th>
+              <th class="matchup-col-head">Assist. Reserva</th>
+              <th class="matchup-col-head">Solo / S/ Assist.</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th class="matchup-row-head">Gol Titular</th>
+              ${renderCell(mat.T.assistT, false)}
+              ${renderCell(mat.T.assistR, false)}
+              ${renderCell(mat.T.solo, false)}
+            </tr>
+            <tr>
+              <th class="matchup-row-head" style="color:#ffe599;">Gol Reserva</th>
+              ${renderCell(mat.R.assistT, true)}
+              ${renderCell(mat.R.assistR, true)}
+              ${renderCell(mat.R.solo, true)}
+            </tr>
+          </tbody>
+        </table>
+      `;
+
+      // Renderiza Gráfico de Barras de Contexto de Placar (Decisivos vs. Margem)
+      const buildContextBar = (label, dec, marg) => {
+        const tot = dec + marg;
+        if (tot === 0) {
+          return `
+            <div style="margin-bottom:8px;">
+              <div style="display:flex;justify-content:space-between;font-size:0.68rem;font-weight:700;color:var(--accent-dim);margin-bottom:3px;">
+                <span>${label}</span><span>0 gols</span>
+              </div>
+              <div style="height:16px;border-radius:6px;background:#081614;border:1px solid rgba(0,229,195,0.2);"></div>
+            </div>
+          `;
+        }
+        const pDec = (dec / tot) * 100;
+        const pMarg = (marg / tot) * 100;
+        return `
+          <div style="margin-bottom:8px;">
+            <div style="display:flex;justify-content:space-between;font-size:0.68rem;font-weight:700;color:#b4fff2;margin-bottom:3px;">
+              <span>${label}</span>
+              <span>${dec} Decisivo(s) • ${marg} Margem</span>
+            </div>
+            <div style="display:flex;height:18px;border-radius:6px;overflow:hidden;background:#081614;border:1px solid rgba(0,229,195,0.3);font-size:0.64rem;font-weight:800;">
+              ${dec > 0 ? `<div style="width:${pDec.toFixed(1)}%;background:#00e5c3;color:#000;display:flex;align-items:center;justify-content:center;">${pDec >= 18 ? `${pDec.toFixed(0)}%` : ""}</div>` : ""}
+              ${marg > 0 ? `<div style="width:${pMarg.toFixed(1)}%;background:#ff9800;color:#000;display:flex;align-items:center;justify-content:center;">${pMarg >= 18 ? `${pMarg.toFixed(0)}%` : ""}</div>` : ""}
+            </div>
+          </div>
+        `;
+      };
+
+      dashClutchBars.innerHTML =
+        `<div style="font-size:0.68rem;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;color:var(--accent-dim);margin-bottom:6px;text-align:center;">Contexto de Placar (Empate/Virada vs. Margem)</div>` +
+        buildContextBar("Reservas (Banco)", resDecisivos, resMargem) +
+        buildContextBar("Titulares", titDecisivos, titMargem);
+
+      // Diagnóstico Tático (Banco Resolutivo vs. Decorativo + Integração)
+      const diag = [];
+      if (totalGolsRes === 0 && totalPartRes === 0) {
+        diag.push(`Ainda não há gols ou assistências de reservas registrados nesta temporada.`);
+      } else {
+        if (igdBanco !== null) {
+          if (igdBanco >= 50) {
+            diag.push(`<strong>Banco Resolutivo (IGD ${igdBanco.toFixed(0)}%):</strong> os suplentes estão alterando diretamente a pontuação em jogos apertados (${resDecisivos} de ${totalGolsRes} gols).`);
+          } else {
+            diag.push(`<strong>Banco Decorativo (IGD ${igdBanco.toFixed(0)}%):</strong> maioria dos gols de reservas saiu com o jogo já encaminhado (margem).`);
+          }
+        }
+
+        if (titBanco !== null && titBanco >= 50) {
+          diag.push(`<strong>Alta Integração Tática (TIT ${titBanco.toFixed(0)}%):</strong> os reservas absorveram o modelo de jogo e se conectam bem com os titulares (${integracao} de ${totalPartRes} participações).`);
+        } else if (iriBanco !== null && iriBanco >= 50) {
+          diag.push(`<strong>Ruptura Individual (IRI ${iriBanco.toFixed(0)}%):</strong> os reservas dependem mais de jogadas individuais contra defesas cansadas do que de conexões coletivas.`);
+        }
+      }
+
+      dashClutchInspector.innerHTML = `
+        <div class="dash-inspector-title">DIAGNÓSTICO DE ELENCO &amp; CLUTCH (${totalGolsComStatus} gols analisados)</div>
+        <div>${diag.join("<br>")}</div>
       `;
     }
     // Inicializa dropdowns, G/A e Firebase
