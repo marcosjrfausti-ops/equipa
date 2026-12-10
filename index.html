@@ -953,6 +953,7 @@
     let analytics = null;
     let currentScreen = "inicio";
     let unsubscribeMatches = null;
+    let lastMatchesSnapshot = null;
 
     /* -----------------------------------------------------------------------
        [8.3] RODADAS (1º–38º) E DROPDOWNS DOS TIMES
@@ -1015,11 +1016,46 @@
       return parseInt(selectRodada.value, 10) || 1;
     }
 
-    function advanceRodada() {
-      const atual = getSelectedRodada();
-      const proxima = atual < 38 ? atual + 1 : 38;
-      selectRodada.value = String(proxima);
-      localStorage.setItem(STORAGE_KEY_RODADA, String(proxima));
+    function syncRodadaWithDatabase(snapshot, forceSelect = false) {
+      if (!snapshot) return;
+
+      const statusPorRodada = new Map(); // rodada -> "done" | "partial"
+      snapshot.forEach((docSnap) => {
+        const data = docSnap.data();
+        const r = Number(data.rodada);
+        if (r >= 1 && r <= 38) {
+          const concluida = Boolean(data.scout?.fimPartida);
+          statusPorRodada.set(r, concluida ? "done" : "partial");
+        }
+      });
+
+      // Atualiza o rótulo visual das 38 rodadas (✓ concluída | ◐ parcial)
+      Array.from(selectRodada.options).forEach((opt) => {
+        const r = Number(opt.value);
+        const st = statusPorRodada.get(r);
+        opt.textContent = st === "done" ? `${r}º ✓` : st === "partial" ? `${r}º ◐` : `${r}º`;
+      });
+
+      // Encontra a primeira rodada de 1 a 38 que ainda não foi concluída na base
+      let proximaAberta = 38;
+      for (let r = 1; r <= 38; r++) {
+        if (statusPorRodada.get(r) !== "done") {
+          proximaAberta = r;
+          break;
+        }
+      }
+
+      const temExtracaoNaTela = Boolean(
+        extractionState.meuTime ||
+        extractionState.adversario ||
+        extractionState.primeiroTempo ||
+        extractionState.fimPartida
+      );
+
+      if (forceSelect || !temExtracaoNaTela) {
+        selectRodada.value = String(proximaAberta);
+        localStorage.setItem(STORAGE_KEY_RODADA, String(proximaAberta));
+      }
     }
 
     selectTemporada.addEventListener("change", () => {
@@ -1821,9 +1857,11 @@
 
         resetExtractionForm();
 
+        resetExtractionForm();
+        syncRodadaWithDatabase(lastMatchesSnapshot, true);
+
         if (salvouFim) {
-          advanceRodada();
-          showToast(`${tempId} • ${rodadaId} concluída! Próxima rodada selecionada.`);
+          showToast(`${tempId} • ${rodadaId} concluída! Sincronizado com a base.`);
         } else {
           showToast(`${tempId} • ${rodadaId} salva parcialmente.`);
         }
@@ -1850,10 +1888,12 @@
       unsubscribeMatches = onSnapshot(
         q,
         (snapshot) => {
+          lastMatchesSnapshot = snapshot;
+          syncRodadaWithDatabase(snapshot);
+
           const listEl = document.getElementById("match-list");
           const counterEl = document.getElementById("dash-counter");
           const count = snapshot.size;
-
           counterEl.textContent = `${tempId} • ${count} ${count === 1 ? "partida registrada" : "partidas registradas"}`;
 
           if (count === 0) {
