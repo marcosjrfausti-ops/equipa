@@ -251,6 +251,7 @@
       cursor: text;
       display: none;
     }
+
     /* Barra de Temporada e Rodada acima dos blocos */
     .rodada-bar {
       display: flex;
@@ -585,6 +586,7 @@
       text-align: center;
       color: #9ff5e8;
     }
+
     /* =========================================================================
        [05] TELA DASHBOARD (ESTRUTURA INICIAL)
        ========================================================================= */
@@ -718,7 +720,7 @@
     }
 
     /* =========================================================================
-       [08] SEÇÃO G/A (GOLS, ASSISTÊNCIAS E MODAL DE ZONAS 1–18)
+       [08] SEÇÃO G/A (GOLS, ASSISTÊNCIAS, STATUS E MODAL DE ZONAS 1–18)
        ========================================================================= */
     .ga-divider {
       border: none;
@@ -936,7 +938,7 @@
       cursor: not-allowed;
     }
 
-    /* Modal do Campo de 18 Zonas */
+    /* Modais Interativos (Campo 18 Zonas e Status T/R) */
     .zone-modal-backdrop {
       position: fixed;
       inset: 0;
@@ -997,6 +999,54 @@
       border: 1px solid rgba(0, 229, 195, 0.35);
       border-radius: 8px;
       padding: 7px 10px;
+    }
+
+    /* Opções do Modal de Status (Titular / Reserva) */
+    .status-options-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-top: 2px;
+    }
+
+    .status-option-btn {
+      background-color: var(--bg-input);
+      color: var(--accent);
+      border: 1.5px solid rgba(0, 229, 195, 0.5);
+      border-radius: 10px;
+      padding: 14px 10px;
+      font-size: 1.05rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: background-color 0.15s, border-color 0.15s, transform 0.1s;
+    }
+
+    .status-option-btn:hover {
+      background-color: var(--accent-soft);
+      border-color: var(--accent);
+    }
+
+    .status-option-btn:active {
+      transform: scale(0.97);
+    }
+
+    .status-option-btn.selected {
+      background-color: var(--accent);
+      border-color: var(--accent);
+      color: #000000;
+    }
+
+    .status-option-sub {
+      font-size: 0.64rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      opacity: 0.85;
     }
 
     .pitch-wrap {
@@ -1157,6 +1207,7 @@
           <select id="select-rodada" class="rodada-select" aria-label="Selecionar rodada"></select>
         </div>
       </div>
+
       <div class="extraction-grid">
         <!-- Bloco 1: MEU TIME (Dropdown persistente no localStorage) -->
         <div class="ocr-card" data-slot="meuTime" role="button" tabindex="0">
@@ -1239,7 +1290,7 @@
         </div>
       </div>
 
-      <!-- Seção G/A (Gols e Assistências do Meu Time) -->
+      <!-- Seção G/A (Gols e Assistências) -->
       <hr class="ga-divider" />
       <h2 class="ga-section-title">G/A</h2>
       <div id="ga-grid" class="ga-grid"></div>
@@ -1304,6 +1355,18 @@
         <div class="pitch-box-bottom"></div>
         <div id="pitch-grid" class="pitch-grid"></div>
       </div>
+    </div>
+  </div>
+
+  <!-- Modal Interativo de Status (Titular / Reserva) -->
+  <div id="status-modal-backdrop" class="zone-modal-backdrop" role="dialog" aria-modal="true" aria-label="Selecionar status dos jogadores">
+    <div class="zone-modal">
+      <div class="zone-modal-head">
+        <span id="status-modal-title" class="zone-modal-title">1º GOL • STATUS</span>
+        <button id="status-modal-close" class="zone-modal-close" type="button">Fechar</button>
+      </div>
+      <div id="status-modal-step" class="zone-modal-step">Reserva (R) • Titular (T)</div>
+      <div id="status-options-grid" class="status-options-grid"></div>
     </div>
   </div>
 
@@ -1395,6 +1458,7 @@
         h: 82 / 1080
       }
     };
+
     /* Proporções calibradas do extrator_scout.py + Placar + Indicador (2400x1080) */
     const SCOUT_ROIS = {
       nomeEsq:   { x: 326 / 2400,  y: 159 / 1080, w: 740 / 2400, h: 90 / 1080 },
@@ -1484,9 +1548,12 @@
         temAssistencia: false,
         assistente: "",
         zonaAssistencia: null,
-        zonaGol: null
+        zonaGol: null,
+        statusAssistente: null, // "T" | "R" | null
+        statusMarcador: null    // "T" | "R" | null
       };
     }
+
     let goalsState = [createEmptyGoal(), createEmptyGoal()];
 
     function isGoalFilled(g) {
@@ -1496,9 +1563,11 @@
         g.assistente ||
         g.minuto !== null ||
         g.zonaGol !== null ||
-        g.zonaAssistencia !== null
+        g.zonaAssistencia !== null ||
+        (!g.isAdversario && (g.statusMarcador !== null || g.statusAssistente !== null))
       );
     }
+
     /* -----------------------------------------------------------------------
        [8.2] ESTADO EM MEMÓRIA (APENAS DADOS TEXTUAIS — ZERO IMAGENS SALVAS)
        ----------------------------------------------------------------------- */
@@ -1797,6 +1866,7 @@
       wrap.addEventListener("click", (e) => e.stopPropagation());
       wrap.addEventListener("keydown", (e) => e.stopPropagation());
     });
+
     /* -----------------------------------------------------------------------
        [8.4] INICIALIZAÇÃO DO FIREBASE (FIRESTORE OFFLINE + ANALYTICS SEGURO)
        ----------------------------------------------------------------------- */
@@ -1878,6 +1948,16 @@
       if (lower.includes("por fora")) return "Por fora";
       if (lower.includes("passe longo")) return "Passe longo";
       return txt || "Não detectado";
+    }
+
+    function formatGoalStatus(g) {
+      if (g.isAdversario) return "";
+      if (g.temAssistencia) {
+        return g.statusAssistente && g.statusMarcador
+          ? `${g.statusAssistente} - ${g.statusMarcador}`
+          : "";
+      }
+      return g.statusMarcador || "";
     }
 
     function countMissingScoutFields(scout) {
@@ -2043,7 +2123,7 @@
         previewContent.appendChild(sec);
       };
 
-      bbuildTacticalEditor("meuTime", `MEU TIME (${getSelectedMeuTime()})`);
+      buildTacticalEditor("meuTime", `MEU TIME (${getSelectedMeuTime()})`);
       buildTacticalEditor("adversario", `ADVERSÁRIO (${getSelectedAdversario() || "Não selecionado"})`);
       buildScoutEditor("primeiroTempo", "1º TEMPO");
       buildScoutEditor("fimPartida", "FIM DA PARTIDA");
@@ -2060,9 +2140,13 @@
             ? (getSelectedAdversario() || "Adversário")
             : getSelectedMeuTime();
 
+          const statusTag = !g.isAdversario
+            ? ` • Status: ${formatGoalStatus(g) || "?"}`
+            : "";
+
           const subTitle = document.createElement("div");
           subTitle.style.cssText = `font-size:0.7rem;font-weight:700;color:${g.isAdversario ? "var(--opp)" : "var(--accent)"};margin-top:4px;`;
-          subTitle.textContent = `${idx + 1}º GOL (${teamTag}) • ${g.temAssistencia ? `Zonas ${g.zonaAssistencia ?? "?"}-${g.zonaGol ?? "?"}` : `Zona ${g.zonaGol ?? "?"}`}`;
+          subTitle.textContent = `${idx + 1}º GOL (${teamTag}) • ${g.temAssistencia ? `Zonas ${g.zonaAssistencia ?? "?"}-${g.zonaGol ?? "?"}` : `Zona ${g.zonaGol ?? "?"}`}${statusTag}`;
           secGoals.appendChild(subTitle);
 
           const row1 = document.createElement("div");
@@ -2132,6 +2216,7 @@
         previewBox.open = true;
       }
     }
+
     /* -----------------------------------------------------------------------
        [8.6] RECORTE POR COORDENADAS PROPORCIONAIS + OCR LOCAL (TESSERACT.JS)
        ----------------------------------------------------------------------- */
@@ -2289,7 +2374,7 @@
         const placarOpts = { scale: 1.2, insetX: 0.10, insetY: 0.10, padding: 18, invert: false, contrast: 180 };
         const golsEsq = await recognizeNumberCell(worker, cropRoiToDataUrl(img, SCOUT_ROIS.placarEsq, placarOpts), true);
         const golsDir = await recognizeNumberCell(worker, cropRoiToDataUrl(img, SCOUT_ROIS.placarDir, placarOpts), true);
-        
+
         // 4. 13 linhas da tabela (texto branco no fundo azul -> invertido suave p/ preto no branco)
         const statsEsq = {};
         const statsDir = {};
@@ -2379,7 +2464,8 @@
         updatePreviewAndButton();
       }
     }
-/* -----------------------------------------------------------------------
+
+    /* -----------------------------------------------------------------------
        [8.7] EVENTOS DOS 4 BLOCOS FIXOS E BOTÕES DE AÇÃO
        ----------------------------------------------------------------------- */
     document.querySelectorAll(".ocr-card").forEach((card) => {
@@ -2429,6 +2515,7 @@
         clearSingleSlot(btn.dataset.clearSlot);
       });
     });
+
     function resetExtractionForm() {
       Object.keys(extractionState).forEach((slot) => {
         extractionState[slot] = null;
@@ -2446,7 +2533,7 @@
         }
       });
 
-     // Volta G/A para 2 cards limpos
+      // Volta G/A para 2 cards limpos
       goalsState = [createEmptyGoal(), createEmptyGoal()];
       renderGoalsGrid();
 
@@ -2537,7 +2624,10 @@
             temAssistencia: Boolean(g.temAssistencia),
             assistente: g.temAssistencia ? (g.assistente || null) : null,
             zonaAssistencia: g.temAssistencia ? g.zonaAssistencia : null,
-            zonaGol: g.zonaGol
+            zonaGol: g.zonaGol,
+            statusAssistente: !g.isAdversario && g.temAssistencia ? (g.statusAssistente || null) : null,
+            statusMarcador: !g.isAdversario ? (g.statusMarcador || null) : null,
+            statusTexto: !g.isAdversario ? (formatGoalStatus(g) || null) : null
           }));
 
         if (golsPreenchidos.length > 0) {
@@ -2549,8 +2639,6 @@
           payload,
           { merge: true }
         );
-
-        resetExtractionForm();
 
         resetExtractionForm();
         syncRodadaWithDatabase(lastMatchesSnapshot, true);
@@ -2566,6 +2654,7 @@
         updatePreviewAndButton();
       }
     });
+
     /* -----------------------------------------------------------------------
        [8.8] DASHBOARD EM TEMPO REAL (FIRESTORE onSnapshot)
        ----------------------------------------------------------------------- */
@@ -2671,7 +2760,7 @@
     history.replaceState({ screen: "inicio" }, "", "#inicio");
 
     /* -----------------------------------------------------------------------
-       [8.10] SEÇÃO G/A: OCR DE GOL + CARDS DINÂMICOS + MODAL DE ZONAS 1–18
+       [8.10] SEÇÃO G/A: OCR DE GOL + CARDS DINÂMICOS + MODAIS (ZONAS & STATUS)
        ----------------------------------------------------------------------- */
     const gaGridEl = document.getElementById("ga-grid");
     const btnGaAdd = document.getElementById("btn-ga-add");
@@ -2683,8 +2772,15 @@
     const zoneModalClose = document.getElementById("zone-modal-close");
     const pitchGridEl = document.getElementById("pitch-grid");
 
+    const statusBackdrop = document.getElementById("status-modal-backdrop");
+    const statusModalTitle = document.getElementById("status-modal-title");
+    const statusModalStep = document.getElementById("status-modal-step");
+    const statusModalClose = document.getElementById("status-modal-close");
+    const statusOptionsGridEl = document.getElementById("status-options-grid");
+
     let activeZoneGoalIdx = null;
     let activeZoneStep = "gol"; // "assistencia" | "gol"
+    let activeStatusGoalIdx = null;
 
     // Ordem visual das 18 zonas (de cima p/ baixo: ataque -> defesa)
     const PITCH_ZONES_ORDER = [
@@ -2914,7 +3010,10 @@
         goal.marcador = marcador;
         goal.temAssistencia = temBarraRosa;
         goal.assistente = temBarraRosa ? assistente : "";
-        if (!temBarraRosa) goal.zonaAssistencia = null;
+        if (!temBarraRosa) {
+          goal.zonaAssistencia = null;
+          goal.statusAssistente = null;
+        }
         goal.statusText = "Extraído";
 
         showToast(`${goalIdx + 1}º GOL extraído (${temBarraRosa ? "com" : "sem"} assistência).`);
@@ -3014,6 +3113,74 @@
       if (e.target === zoneBackdrop) closeZoneModal();
     });
 
+    /* Modal de Status (Titular / Reserva — apenas Meu Time) */
+    function renderStatusModal() {
+      if (activeStatusGoalIdx === null) return;
+      const g = goalsState[activeStatusGoalIdx];
+      statusModalTitle.textContent = `${activeStatusGoalIdx + 1}º GOL • STATUS`;
+
+      statusModalStep.textContent = g.temAssistencia
+        ? "Reserva (R) • Titular (T)  |  Assistência - Gol"
+        : "Reserva (R) • Titular (T)  |  Autor do Gol";
+
+      statusOptionsGridEl.innerHTML = "";
+
+      const options = g.temAssistencia
+        ? [
+            { label: "T - T", assist: "T", goal: "T", sub: "Assist: Titular • Gol: Titular" },
+            { label: "R - T", assist: "R", goal: "T", sub: "Assist: Reserva • Gol: Titular" },
+            { label: "T - R", assist: "T", goal: "R", sub: "Assist: Titular • Gol: Reserva" },
+            { label: "R - R", assist: "R", goal: "R", sub: "Assist: Reserva • Gol: Reserva" }
+          ]
+        : [
+            { label: "T", assist: null, goal: "T", sub: "Titular" },
+            { label: "R", assist: null, goal: "R", sub: "Reserva" }
+          ];
+
+      options.forEach((opt) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        const isSelected = g.temAssistencia
+          ? g.statusAssistente === opt.assist && g.statusMarcador === opt.goal
+          : g.statusMarcador === opt.goal;
+
+        btn.className = "status-option-btn" + (isSelected ? " selected" : "");
+        btn.innerHTML = `
+          <span>${opt.label}</span>
+          <span class="status-option-sub">${opt.sub}</span>
+        `;
+
+        btn.addEventListener("click", () => {
+          g.statusAssistente = opt.assist;
+          g.statusMarcador = opt.goal;
+          renderStatusModal();
+          renderGoalsGrid();
+          updatePreviewAndButton();
+          setTimeout(closeStatusModal, 180);
+        });
+
+        statusOptionsGridEl.appendChild(btn);
+      });
+    }
+
+    function openStatusModal(goalIdx) {
+      const g = goalsState[goalIdx];
+      if (!g || g.isAdversario) return;
+      activeStatusGoalIdx = goalIdx;
+      renderStatusModal();
+      statusBackdrop.classList.add("open");
+    }
+
+    function closeStatusModal() {
+      statusBackdrop.classList.remove("open");
+      activeStatusGoalIdx = null;
+    }
+
+    statusModalClose.addEventListener("click", closeStatusModal);
+    statusBackdrop.addEventListener("click", (e) => {
+      if (e.target === statusBackdrop) closeStatusModal();
+    });
+
     function renderGoalsGrid() {
       gaGridEl.innerHTML = "";
       btnGaRemove.disabled = goalsState.length <= 1;
@@ -3024,6 +3191,7 @@
           "ga-card" +
           (g.processing ? " processing" : g.hasPhoto ? " done" : "") +
           (g.isAdversario ? " is-adversario" : "");
+
         const fileInput = document.createElement("input");
         fileInput.type = "file";
         fileInput.accept = "image/*";
@@ -3046,6 +3214,14 @@
         const zoneContent = g.temAssistencia
           ? `ZONAS: <span class="ga-zone-pill">${g.zonaAssistencia ?? "—"}</span> - <span class="ga-zone-pill">${g.zonaGol ?? "—"}</span>`
           : `ZONA: <span class="ga-zone-pill">${g.zonaGol ?? "—"}</span>`;
+
+        const statusContent = g.temAssistencia
+          ? `STATUS: <span class="ga-zone-pill">${g.statusAssistente ?? "—"}</span> - <span class="ga-zone-pill">${g.statusMarcador ?? "—"}</span>`
+          : `STATUS: <span class="ga-zone-pill">${g.statusMarcador ?? "—"}</span>`;
+
+        const statusBtnHtml = !g.isAdversario
+          ? `<button type="button" class="ga-zone-btn ga-status-btn">${statusContent}</button>`
+          : "";
 
         card.innerHTML = `
           <div class="ocr-card-header">
@@ -3070,7 +3246,8 @@
                 <button type="button" class="ga-toggle-btn ${!g.temAssistencia ? "active" : ""}" data-assist="nao">NÃO</button>
               </div>
             </div>
-            <button type="button" class="ga-zone-btn">${zoneContent}</button>
+            <button type="button" class="ga-zone-btn ga-zones-trigger">${zoneContent}</button>
+            ${statusBtnHtml}
           </div>
         `;
 
@@ -3083,6 +3260,10 @@
 
         cornerActions.querySelector(".btn-adv-toggle").addEventListener("click", () => {
           g.isAdversario = !g.isAdversario;
+          if (g.isAdversario) {
+            g.statusAssistente = null;
+            g.statusMarcador = null;
+          }
           renderGoalsGrid();
           updatePreviewAndButton();
         });
@@ -3106,13 +3287,21 @@
         footer.querySelector('[data-assist="nao"]').addEventListener("click", () => {
           g.temAssistencia = false;
           g.zonaAssistencia = null;
+          g.statusAssistente = null;
           renderGoalsGrid();
           updatePreviewAndButton();
         });
 
-        footer.querySelector(".ga-zone-btn").addEventListener("click", () => {
+        footer.querySelector(".ga-zones-trigger").addEventListener("click", () => {
           openZoneModal(idx);
         });
+
+        const statusBtn = footer.querySelector(".ga-status-btn");
+        if (statusBtn) {
+          statusBtn.addEventListener("click", () => {
+            openStatusModal(idx);
+          });
+        }
 
         gaGridEl.appendChild(card);
       });
