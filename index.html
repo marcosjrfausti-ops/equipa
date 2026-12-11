@@ -3584,6 +3584,25 @@ if (typeof ftMeu === "number" && golsProTot !== ftMeu) {
   secGoals.prepend(warn);
   totalMissing++;
 }
+        const htMeu = extractionState.primeiroTempo?.meuTime?.gols;
+        const ftMeu = extractionState.fimPartida?.meuTime?.gols;
+        const golsPro1T = filledGoals.filter((g) => !g.isAdversario && g.tempo === "1T").length;
+        const golsProTot = filledGoals.filter((g) => !g.isAdversario).length;
+
+        if (typeof htMeu === "number" && golsPro1T !== htMeu) {
+          const warn = document.createElement("div");
+          warn.style.cssText = "color:var(--danger);font-size:0.72rem;font-weight:700;padding:4px 0;";
+          warn.textContent = `⚠ Conferir 1T: scout marca ${htMeu} gol(s), mas há ${golsPro1T} gol(s) em G/A marcados como 1T.`;
+          secGoals.prepend(warn);
+          totalMissing++;
+        }
+        if (typeof ftMeu === "number" && golsProTot !== ftMeu) {
+          const warn = document.createElement("div");
+          warn.style.cssText = "color:var(--danger);font-size:0.72rem;font-weight:700;padding:4px 0;";
+          warn.textContent = `⚠ Conferir Total: scout final marca ${ftMeu} gol(s), mas há ${golsProTot} gol(s) pró em G/A.`;
+          secGoals.prepend(warn);
+          totalMissing++;
+        }
         previewContent.appendChild(secGoals);
       }
 
