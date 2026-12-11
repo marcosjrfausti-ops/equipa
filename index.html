@@ -1831,6 +1831,55 @@
       color: var(--opp);
       border-color: rgba(255, 152, 0, 0.45);
     }
+    .ga-inline-edit {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 2px;
+    }
+
+    .ga-inline-row {
+      display: grid;
+      grid-template-columns: 46px 44px 1fr;
+      gap: 4px;
+    }
+
+    .ga-mini-input,
+    .ga-mini-select {
+      width: 100%;
+      min-width: 0;
+      background-color: var(--bg-input);
+      color: var(--accent);
+      border: 1px solid rgba(0, 229, 195, 0.42);
+      border-radius: 6px;
+      padding: 4px 5px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-align: center;
+      outline: none;
+    }
+
+    .ga-mini-input::placeholder {
+      color: var(--accent-dim);
+      font-weight: 600;
+      opacity: 0.75;
+    }
+
+    .ga-mini-input:focus,
+    .ga-mini-select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1.5px rgba(0, 229, 195, 0.2);
+    }
+
+    .ga-mini-input.is-empty-warn {
+      border-color: rgba(255, 92, 119, 0.65);
+    }
+
+    .ga-card.is-adversario .ga-mini-input,
+    .ga-card.is-adversario .ga-mini-select {
+      color: var(--opp);
+      border-color: rgba(255, 152, 0, 0.45);
+    }
 
     .ga-card.is-adversario .tactical-mini-result {
       color: #ffd699;
@@ -4692,7 +4741,20 @@
       if (e.target === statusBackdrop) closeStatusModal();
     });
 
+    function buildGoalSummaryHtml(g) {
+      const lines = [];
+      const minLabel = formatGoalMinute(g, true);
+      if (g.marcador || minLabel) {
+        lines.push(`<strong>${minLabel ? `${minLabel} ` : ""}${g.marcador || "Gol"}</strong>`);
+      }
+      if (g.temAssistencia && g.assistente) {
+        lines.push(`Assist: ${g.assistente}`);
+      }
+      return lines.join("<br>");
+    }
+
     function renderGoalsGrid() {
+      ensureElencoDatalist();
       gaGridEl.innerHTML = "";
       btnGaRemove.disabled = goalsState.length <= 1;
 
@@ -4713,14 +4775,29 @@
           fileInput.value = "";
         });
 
-        const resumoLines = [];
-        const minLabel = formatGoalMinute(g, true);
-        if (g.marcador || minLabel) {
-          resumoLines.push(`<strong>${minLabel ? `${minLabel} ` : ""}${g.marcador || "Gol"}</strong>`);
-        }
-        if (g.temAssistencia && g.assistente) {
-          resumoLines.push(`Assist: ${g.assistente}`);
-        }
+        const resumoHtml = buildGoalSummaryHtml(g);
+        const minStr = formatGoalMinute(g, false);
+        const showInlineEditor = isGoalFilled(g);
+
+        const inlineEditorHtml = showInlineEditor
+          ? `
+            <div class="ga-inline-edit">
+              <div class="ga-inline-row">
+                <input type="text" class="ga-mini-input ga-edit-min ${!minStr ? "is-empty-warn" : ""}" placeholder="Min" value="${minStr}" title="Minuto (ex: 35 ou 45+2)" />
+                <select class="ga-mini-select ga-edit-tempo" aria-label="Tempo">
+                  <option value="1T" ${g.tempo !== "2T" ? "selected" : ""}>1T</option>
+                  <option value="2T" ${g.tempo === "2T" ? "selected" : ""}>2T</option>
+                </select>
+                <input type="text" list="elenco-datalist" class="ga-mini-input ga-edit-marc ${!g.marcador ? "is-empty-warn" : ""}" placeholder="Marcador" value="${(g.marcador || "").replace(/"/g, "&quot;")}" />
+              </div>
+              ${
+                g.temAssistencia
+                  ? `<input type="text" list="elenco-datalist" class="ga-mini-input ga-edit-assist ${!g.assistente ? "is-empty-warn" : ""}" placeholder="Assistência..." value="${(g.assistente || "").replace(/"/g, "&quot;")}" />`
+                  : ""
+              }
+            </div>
+          `
+          : "";
 
         const zoneContent = g.temAssistencia
           ? `ZONAS: <span class="ga-zone-pill">${g.zonaAssistencia ?? "—"}</span> - <span class="ga-zone-pill">${g.zonaGol ?? "—"}</span>`
@@ -4747,9 +4824,10 @@
           <div class="ocr-card-body">
             <div class="ocr-icon">${g.processing ? "⋯" : g.hasPhoto ? "✓" : "+"}</div>
             <div class="ocr-status">${g.statusText}</div>
-            <div class="tactical-mini-result ${resumoLines.length ? "visible" : ""}">${resumoLines.join("<br>")}</div>
+            <div class="tactical-mini-result ${resumoHtml ? "visible" : ""}">${resumoHtml}</div>
           </div>
           <div class="ga-card-footer" data-no-upload="true">
+            ${inlineEditorHtml}
             <div class="ga-assist-row">
               <span>ASSISTÊNCIA:</span>
               <div class="ga-toggle-group">
@@ -4789,6 +4867,52 @@
         const footer = card.querySelector(".ga-card-footer");
         footer.addEventListener("click", (e) => e.stopPropagation());
 
+        const miniSummaryEl = card.querySelector(".tactical-mini-result");
+        const syncCardLive = () => {
+          const html = buildGoalSummaryHtml(g);
+          miniSummaryEl.innerHTML = html;
+          miniSummaryEl.classList.toggle("visible", Boolean(html));
+          updatePreviewAndButton();
+        };
+
+        const inpMin = footer.querySelector(".ga-edit-min");
+        const selTempo = footer.querySelector(".ga-edit-tempo");
+        const inpMarc = footer.querySelector(".ga-edit-marc");
+        const inpAssist = footer.querySelector(".ga-edit-assist");
+
+        if (inpMin && selTempo) {
+          inpMin.addEventListener("input", () => {
+            const parsed = parseManualMinute(inpMin.value, g.tempo);
+            g.minuto = parsed.minuto;
+            g.acrescimo = parsed.acrescimo;
+            g.tempo = parsed.tempo;
+            selTempo.value = g.tempo;
+            inpMin.classList.toggle("is-empty-warn", parsed.minuto === null);
+            syncCardLive();
+          });
+
+          selTempo.addEventListener("change", () => {
+            g.tempo = selTempo.value;
+            syncCardLive();
+          });
+        }
+
+        if (inpMarc) {
+          inpMarc.addEventListener("input", () => {
+            g.marcador = inpMarc.value.trim();
+            inpMarc.classList.toggle("is-empty-warn", !g.marcador);
+            syncCardLive();
+          });
+        }
+
+        if (inpAssist) {
+          inpAssist.addEventListener("input", () => {
+            g.assistente = inpAssist.value.trim();
+            inpAssist.classList.toggle("is-empty-warn", !g.assistente);
+            syncCardLive();
+          });
+        }
+
         footer.querySelector('[data-assist="sim"]').addEventListener("click", () => {
           g.temAssistencia = true;
           renderGoalsGrid();
@@ -4818,11 +4942,6 @@
         gaGridEl.appendChild(card);
       });
     }
-
-    btnGaAdd.addEventListener("click", () => {
-      goalsState.push(createEmptyGoal());
-      renderGoalsGrid();
-    });
 
     btnGaRemove.addEventListener("click", () => {
       if (goalsState.length <= 1) return;
