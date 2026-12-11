@@ -8179,9 +8179,39 @@
       }
     };
 
+    const STORAGE_KEY_PRANCHETA = "efootball_prancheta_state_v1";
     let activePranchetaFormation = "4-2-1-3";
     let pranchetaLineupState = []; // [{ pos, estilo, nome, x, y, lineIdx }]
 
+    function savePranchetaState() {
+      try {
+        localStorage.setItem(
+          STORAGE_KEY_PRANCHETA,
+          JSON.stringify({
+            formation: activePranchetaFormation,
+            lineup: pranchetaLineupState
+          })
+        );
+      } catch (e) {
+        console.warn("Não foi possível salvar a prancheta:", e);
+      }
+    }
+
+    function loadPranchetaState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_PRANCHETA);
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        if (parsed?.formation && PRANCHETA_FORMATIONS[parsed.formation] && Array.isArray(parsed.lineup) && parsed.lineup.length === 11) {
+          activePranchetaFormation = parsed.formation;
+          pranchetaLineupState = parsed.lineup;
+          return true;
+        }
+      } catch (e) {
+        console.warn("Erro ao carregar prancheta salva:", e);
+      }
+      return false;
+    }
     function isStyleActiveForPos(pos, estilo) {
       if (!estilo || estilo === "Básico") return true;
       const allowed = OFFENSIVE_STYLE_RULES[estilo];
@@ -8228,6 +8258,12 @@
           </marker>
           <marker id="arrow-lime" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5" markerHeight="5" orient="auto">
             <path d="M 1 1.5 L 9 5 L 1 8.5" fill="none" stroke="#a3e635" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+          </marker>
+          <marker id="arrow-coral" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+            <path d="M 1 1.5 L 9 5 L 1 8.5" fill="none" stroke="#ff5c77" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+          </marker>
+          <marker id="arrow-blue" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+            <path d="M 1 1.5 L 9 5 L 1 8.5" fill="none" stroke="#60a5fa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
           </marker>
         </defs>
       `;
@@ -8372,6 +8408,49 @@
             svg += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#a3e635" stroke-width="1.5" stroke-linecap="round" opacity="0.9" marker-end="url(#arrow-lime)" />`;
           }
         }
+
+        // 9. HOMEM DE ÁREA: retângulo tracejado + seta central p/ frente saindo, 2 laterais p/ frente e 1 curta p/ trás
+        if (p.estilo === "Homem de área" && p.pos === "CA") {
+          const cx = toX(p.x);
+          const cy = toY(p.y);
+          const halfW = 30;
+          const halfH = 18;
+
+          svg += `<rect x="${(cx - halfW).toFixed(1)}" y="${(cy - halfH).toFixed(1)}" width="${(halfW * 2).toFixed(1)}" height="${(halfH * 2).toFixed(1)}" rx="4" fill="rgba(255, 92, 119, 0.10)" stroke="#ff5c77" stroke-width="1.6" stroke-dasharray="4 3" opacity="0.9" />`;
+
+          const haArrows = [
+            [cx,      cy - 10, cx,      cy - 25], // central p/ frente (passa do tracejado)
+            [cx - 18, cy + 5,  cx - 18, cy - 11], // esquerda p/ frente (dentro)
+            [cx + 18, cy + 5,  cx + 18, cy - 11], // direita p/ frente (dentro)
+            [cx,      cy + 10, cx,      cy + 17]  // curta p/ trás
+          ];
+
+          haArrows.forEach(([x1, y1, x2, y2]) => {
+            svg += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#ff5c77" stroke-width="1.8" stroke-linecap="round" opacity="0.92" marker-end="url(#arrow-coral)" />`;
+          });
+        }
+
+        // 10. ARMADOR CRIATIVO: círculo tracejado + 4 setas cardeais saindo do tracejado
+        if (p.estilo === "Armador criativo" && ["SA", "PTD", "PTE", "MAT", "MLD", "MLE"].includes(p.pos)) {
+          const cx = toX(p.x);
+          const cy = toY(p.y);
+          const rCircle = 20;
+          const rStart = 11;
+          const rEnd = 26;
+
+          svg += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rCircle}" fill="rgba(96, 165, 250, 0.10)" stroke="#60a5fa" stroke-width="1.6" stroke-dasharray="4 3" opacity="0.9" />`;
+
+          const acArrows = [
+            [cx, cy - rStart, cx, cy - rEnd], // cima
+            [cx, cy + rStart, cx, cy + rEnd], // baixo
+            [cx - rStart, cy, cx - rEnd, cy], // esquerda
+            [cx + rStart, cy, cx + rEnd, cy]  // direita
+          ];
+
+          acArrows.forEach(([x1, y1, x2, y2]) => {
+            svg += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#60a5fa" stroke-width="1.8" stroke-linecap="round" opacity="0.92" marker-end="url(#arrow-blue)" />`;
+          });
+        }
       });
 
       pranchetaArrowsSvg.innerHTML = svg;
@@ -8392,7 +8471,8 @@
         el.innerHTML = `<div class="prancheta-dot">${p.pos}</div>${shortName}`;
         pranchetaTokensLayer.appendChild(el);
       });
-      renderPranchetaArrows();
+     renderPranchetaArrows();
+      savePranchetaState();
     }
     function renderPranchetaLineupEditor() {
       ensureElencoDatalist();
@@ -8526,7 +8606,17 @@
         pranchetaLineupArrow.textContent = isOpen ? "▴" : "▾";
       });
 
-      renderPranchetaFormation(activePranchetaFormation);
+      if (loadPranchetaState()) {
+        pranchetaFormLabel.textContent = `Formação: ${activePranchetaFormation}`;
+        pranchetaSubtitle.textContent = `Formação ativa: ${activePranchetaFormation}`;
+        pranchetaFormBox.querySelectorAll(".prancheta-form-opt").forEach((b) => {
+          b.classList.toggle("active", b.dataset.formation === activePranchetaFormation);
+        });
+        renderPranchetaLineupEditor();
+        renderPranchetaPitchTokens();
+      } else {
+        renderPranchetaFormation(activePranchetaFormation);
+      }
     }
 
     initPrancheta();
