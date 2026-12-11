@@ -3565,6 +3565,25 @@
           }
         });
 
+        const htMeu = extractionState.primeiroTempo?.meuTime?.gols;
+const ftMeu = extractionState.fimPartida?.meuTime?.gols;
+const golsPro1T = filledGoals.filter((g) => !g.isAdversario && g.tempo === "1T").length;
+const golsProTot = filledGoals.filter((g) => !g.isAdversario).length;
+
+if (typeof htMeu === "number" && golsPro1T !== htMeu) {
+  const warn = document.createElement("div");
+  warn.style.cssText = "color:var(--danger);font-size:0.72rem;font-weight:700;padding:4px 0;";
+  warn.textContent = `⚠ Conferir 1T: scout marca ${htMeu} gol(s), mas há ${golsPro1T} gol(s) em G/A marcados como 1T.`;
+  secGoals.prepend(warn);
+  totalMissing++; // abre o painel de conferência automaticamente
+}
+if (typeof ftMeu === "number" && golsProTot !== ftMeu) {
+  const warn = document.createElement("div");
+  warn.style.cssText = "color:var(--danger);font-size:0.72rem;font-weight:700;padding:4px 0;";
+  warn.textContent = `⚠ Conferir Total: scout final marca ${ftMeu} gol(s), mas há ${golsProTot} gol(s) pró em G/A.`;
+  secGoals.prepend(warn);
+  totalMissing++;
+}
         previewContent.appendChild(secGoals);
       }
 
@@ -6527,7 +6546,7 @@
         const isSel = selectedRolePlayer === p.nome;
         const op = selectedRolePlayer ? (isSel ? "1" : "0.28") : "0.86";
 
-        const isAlert = p.so > 45;
+        const isAlert = (snapshot?.size || 0) >= 3 && p.so > 45;
         const strokeColor = isAlert ? "#ff5c77" : p.isReserva ? "#ffe599" : "#00e5c3";
         const fillColor = p.isReserva ? "rgba(255, 229, 153, 0.16)" : strokeColor;
         const strokeW = p.isReserva ? "2.2" : "1.2";
@@ -7405,18 +7424,21 @@
     });
 
     function pdfSafe(str) {
-      return String(str ?? "")
-        .replace(/→/g, "->")
-        .replace(/×/g, "x")
-        .replace(/[—–]/g, "-")
-        .replace(/[“”]/g, '"')
-        .replace(/[‘’]/g, "'")
-        .replace(/Δ/g, "Delta ")
-        .replace(/μ/g, "Media")
-        .replace(/σ/g, "DP")
-        .replace(/≥/g, ">=")
-        .replace(/≤/g, "<=");
-    }
+  return String(str ?? "")
+    .replace(/→/g, "->")
+    .replace(/×/g, "x")
+    .replace(/[—–]/g, "-")
+    .replace(/[“”]/g, '"')
+    .replace(/[‘’]/g, "'")
+    .replace(/Δ/g, "Delta ")
+    .replace(/μ/g, "Media")
+    .replace(/σ/g, "DP")
+    .replace(/≥/g, ">=")
+    .replace(/≤/g, "<=")
+    .replace(/ı/g, "i")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
 
     function createPdfWriter() {
       const jsPDF = window.jspdf?.jsPDF;
@@ -7779,8 +7801,7 @@
 
       // Flags automáticas de alerta
       const flags = [];
-      if (playersList[0] && playersList[0].so > 45) flags.push(`[ALERTA: Dependencia Ofensiva - ${playersList[0].nome} com SO ${playersList[0].so.toFixed(1)}%]`);
-      if (linhaAltaPpdaAlto > 0) flags.push(`[ALERTA: Coerencia Defensiva - ${linhaAltaPpdaAlto} jogo(s) de Linha Alta com PPDA > 15]`);
+      if (jFim >= 3 && playersList[0] && playersList[0].so > 45) flags.push(`[ALERTA: Dependencia Ofensiva - ${playersList[0].nome} com SO ${playersList[0].so.toFixed(1)}%]`);      if (linhaAltaPpdaAlto > 0) flags.push(`[ALERTA: Coerencia Defensiva - ${linhaAltaPpdaAlto} jogo(s) de Linha Alta com PPDA > 15]`);
       if (ibg > 65 && tclMeu < 30) flags.push(`[ALERTA: Azar/Goleiro Rival - IBG em ${ibg.toFixed(0)}% com TCL em ${tclMeu.toFixed(0)}%]`);
       if (jDelta > 0 && (ppda2 - ppda1) >= 3 && dt.gs2 > dt.gs1) flags.push(`[ALERTA: Fadiga 2T - PPDA subiu +${(ppda2 - ppda1).toFixed(1)} com aumento de gols sofridos (${dt.gs1}->${dt.gs2})]`);
       if (iva >= 25) flags.push(`[ALERTA: Vulnerabilidade Acrescimos - IVA em ${iva.toFixed(0)}%]`);
@@ -8045,12 +8066,13 @@
 
       // 1. Vitórias vs Tropeços
       w.section("1. ANATOMIA DO RESULTADO: VITORIAS vs. TROPECOS (EMPATES/DERROTAS)");
+      const fmtSeg = (b, fn) => (b.jFim > 0 ? fn(b) : "-");
+      const fmtDelta = (b, fn) => (b.jDelta > 0 ? fn(b) : "-");
       w.mono(`Amostra     : Vitorias ${sVit.jFim}J (${sVit.gp}GP/${sVit.gc}GC) | Tropecos ${sTrp.jFim}J (${sTrp.e}E ${sTrp.d}D, ${sTrp.gp}GP/${sTrp.gc}GC)`);
-      w.mono(`Posse / IV  : Vitorias ${sVit.posseAvg.toFixed(0)}% / IV ${sVit.ivAvg.toFixed(1)} | Tropecos ${sTrp.posseAvg.toFixed(0)}% / IV ${sTrp.ivAvg.toFixed(1)}`);
-      w.mono(`Eficiencia  : Vitorias Pont ${sVit.funnelMeu.pont.toFixed(0)}% / TCL ${sVit.funnelMeu.tcl.toFixed(0)}% / IBG ${sVit.ibg.toFixed(0)}% | Tropecos Pont ${sTrp.funnelMeu.pont.toFixed(0)}% / TCL ${sTrp.funnelMeu.tcl.toFixed(0)}% / IBG ${sTrp.ibg.toFixed(0)}%`);
-      w.mono(`Pressao/Def : Vitorias PPDA ${sVit.ppdaAvg.toFixed(1)} / IPE ${sVit.ipeAvg.toFixed(2)} / LD ${sVit.ldAvg.toFixed(2)} | Tropecos PPDA ${sTrp.ppdaAvg.toFixed(1)} / IPE ${sTrp.ipeAvg.toFixed(2)} / LD ${sTrp.ldAvg.toFixed(2)}`);
-      w.mono(`Delta 2T    : Vitorias PPDA ${sVit.delta.ppda1.toFixed(1)}->${sVit.delta.ppda2.toFixed(1)} / TCL ${sVit.delta.tcl1.toFixed(0)}%->${sVit.delta.tcl2.toFixed(0)}% | Tropecos PPDA ${sTrp.delta.ppda1.toFixed(1)}->${sTrp.delta.ppda2.toFixed(1)} / TCL ${sTrp.delta.tcl1.toFixed(0)}%->${sTrp.delta.tcl2.toFixed(0)}%`);
-      if (sAll.flags.length) {
+      w.mono(`Posse / IV  : Vitorias ${fmtSeg(sVit, b => `${b.posseAvg.toFixed(0)}% / IV ${b.ivAvg.toFixed(1)}`)} | Tropecos ${fmtSeg(sTrp, b => `${b.posseAvg.toFixed(0)}% / IV ${b.ivAvg.toFixed(1)}`)}`);
+      w.mono(`Eficiencia  : Vitorias ${fmtSeg(sVit, b => `Pont ${b.funnelMeu.pont.toFixed(0)}% / TCL ${b.funnelMeu.tcl.toFixed(0)}% / IBG ${b.ibg.toFixed(0)}%`)} | Tropecos ${fmtSeg(sTrp, b => `Pont ${b.funnelMeu.pont.toFixed(0)}% / TCL ${b.funnelMeu.tcl.toFixed(0)}% / IBG ${b.ibg.toFixed(0)}%`)}`);
+      w.mono(`Pressao/Def : Vitorias ${fmtSeg(sVit, b => `PPDA ${b.ppdaAvg.toFixed(1)} / IPE ${b.ipeAvg.toFixed(2)} / LD ${b.ldAvg.toFixed(2)}`)} | Tropecos ${fmtSeg(sTrp, b => `PPDA ${b.ppdaAvg.toFixed(1)} / IPE ${b.ipeAvg.toFixed(2)} / LD ${b.ldAvg.toFixed(2)}`)}`);
+      w.mono(`Delta 2T    : Vitorias ${fmtDelta(sVit, b => `PPDA ${b.delta.ppda1.toFixed(1)}->${b.delta.ppda2.toFixed(1)} / TCL ${b.delta.tcl1.toFixed(0)}%->${b.delta.tcl2.toFixed(0)}%`)} | Tropecos ${fmtDelta(sTrp, b => `PPDA ${b.delta.ppda1.toFixed(1)}->${b.delta.ppda2.toFixed(1)} / TCL ${b.delta.tcl1.toFixed(0)}%->${b.delta.tcl2.toFixed(0)}%`)}`);      if (sAll.flags.length) {
         sAll.flags.forEach((f) => w.line(f, 2, true));
       }
 
@@ -8149,7 +8171,7 @@
           const perfil = p.ipc <= -0.35 ? "Finalizador" : p.ipc >= 0.35 ? "Criador" : "Hibrido";
           const topZG = Object.entries(p.zG).sort((a, b) => b[1] - a[1]).map(([z, c]) => `Z${z}(${c})`).join(",") || "-";
           const topZA = Object.entries(p.zA).sort((a, b) => b[1] - a[1]).map(([z, c]) => `Z${z}(${c})`).join(",") || "-";
-          const alert = p.so > 45 ? " [ALERTA SO>45%]" : "";
+          const alert = sAll.jFim >= 3 && p.so > 45 ? " [ALERTA SO>45%]" : "";
           w.line(`${idx + 1}. ${p.nome} [${p.cond} | ${perfil}]${alert}`, 0, true);
           w.mono(`   Numeros: ${p.g}G + ${p.a}A (${p.part} part) | SO: ${p.so.toFixed(1)}% | IPC: ${p.ipc >= 0 ? "+" : ""}${p.ipc.toFixed(2)} | TAG: ${p.tag.toFixed(0)}% (${p.solo} solo) | T:${p.t}x / R:${p.r}x`);
           const rolesEntry = playerRolesMap.get(p.nome);
