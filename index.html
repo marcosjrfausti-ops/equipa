@@ -7802,8 +7802,37 @@
       }
     }
 
-    function writeGranularLog(w, matches, title = "LOG GRANULAR PARTIDA A PARTIDA") {
+    function writePranchetaSummary(w, matches, title = "DESEMPENHO POR ESQUEMA DA PRANCHETA") {
+      const byPreset = new Map();
+
+      matches.forEach((m) => {
+        const pr = m.meuTime?.prancheta;
+        if (!pr) return;
+        const key = pr.esquemaNome || pr.formacao || "Prancheta";
+        if (!byPreset.has(key)) {
+          byPreset.set(key, { name: key, formacao: pr.formacao || "?", matches: [], lastLineup: pr.escalacao || [] });
+        }
+        const entry = byPreset.get(key);
+        entry.matches.push(m);
+        if (Array.isArray(pr.escalacao) && pr.escalacao.length) entry.lastLineup = pr.escalacao;
+      });
+
+      if (byPreset.size === 0) return;
+
       w.section(title);
+      byPreset.forEach((entry) => {
+        const b = calcTeamBundle(entry.matches);
+        w.line(`${entry.name} [${entry.formacao}] | ${b.jFim}J (${b.v}V-${b.e}E-${b.d}D) | AP ${b.apGeral.toFixed(0)}% | Gols ${b.gp}:${b.gc} | IV ${b.ivAvg.toFixed(1)} | TCL ${b.funnelMeu.tcl.toFixed(0)}% | PPDA ${b.ppdaAvg.toFixed(1)}`, 0, true);
+        if (entry.lastLineup.length) {
+          const escalacaoStr = entry.lastLineup
+            .map((j) => `${j.pos}${j.nome ? `(${getShortPlayerName(j.nome)})` : ""}:${j.estilo}${j.ativo === false ? "[Desat.]" : ""}`)
+            .join(" | ");
+          w.mono(`  Base: ${escalacaoStr}`);
+        }
+      });
+    }
+
+    function writeGranularLog(w, matches, title = "LOG GRANULAR PARTIDA A PARTIDA") {      w.section(title);
       matches.forEach((m) => {
         const fim = m.scout?.fimPartida;
         const ht = m.scout?.primeiroTempo;
@@ -7821,7 +7850,7 @@
           const pr = m.meuTime.prancheta;
           const estilosAtivos = pr.escalacao
             .filter((j) => j.pos !== "GO")
-            .map((j) => `${j.pos}:${j.estilo}${j.ativo === false ? "(Desat.)" : ""}`)
+            .map((j) => `${j.pos}${j.nome ? `(${getShortPlayerName(j.nome)})` : ""}:${j.estilo}${j.ativo === false ? "(Desat.)" : ""}`)
             .join(" | ");
           w.mono(`  Prancheta [${pr.esquemaNome || pr.formacao}]: ${estilosAtivos}`);
         }
@@ -7962,8 +7991,9 @@
         w.mono(`${labelMap[metricKey].padEnd(14)}: ${parts.join(" | ") || "Sem dados"}`);
       });
 
-      // 8. Log Granular
-      writeGranularLog(w, all, "8. LOG GRANULAR PARTIDA A PARTIDA");
+      // 8. Desempenho por Esquema da Prancheta + Log Granular
+      writePranchetaSummary(w, all, "8. DESEMPENHO POR ESQUEMA DA PRANCHETA");
+      writeGranularLog(w, all, "9. LOG GRANULAR PARTIDA A PARTIDA");
 
       w.save(`${tempId}_Dossie_Ciclo_R${String(rFirst).padStart(2, "0")}-R${String(rLast).padStart(2, "0")}.pdf`);
       showToast("Dossiê de Ciclo (PDF) gerado!");
@@ -8041,9 +8071,9 @@
       w.gap(1.5);
       writeSpatialBlock(w, "Gols Marcados (Temporada)", sAll.spOf);
 
-      // 5. Log Granular
-      writeGranularLog(w, all, "5. LOG GRANULAR PARA CRUZAMENTO DE MATCHUPS");
-
+      // 5. Desempenho por Esquema da Prancheta + Log Granular
+      writePranchetaSummary(w, all, "5. DESEMPENHO POR ESQUEMA DA PRANCHETA");
+      writeGranularLog(w, all, "6. LOG GRANULAR PARA CRUZAMENTO DE MATCHUPS");
       w.save(`${tempId}_Briefing_Matchups.pdf`);
       showToast("Briefing de Matchups (PDF) gerado!");
     }
@@ -8076,7 +8106,23 @@
       });
 
       // 3. Ranking Completo de Papel Ofensivo
-      w.section("3. PAPEL OFENSIVO INDIVIDUAL (SO, IPC, TAG & ZONAS)");
+      // Mapeia posições e estilos usados por cada atleta na Prancheta
+      const playerRolesMap = new Map();
+      all.forEach((m) => {
+        const esc = m.meuTime?.prancheta?.escalacao;
+        if (!Array.isArray(esc)) return;
+        esc.forEach((j) => {
+          const nome = (j.nome || "").trim();
+          if (!nome) return;
+          if (!playerRolesMap.has(nome)) playerRolesMap.set(nome, new Map());
+          const roleKey = `${j.pos} (${j.estilo}${j.ativo === false ? " - Desat." : ""})`;
+          const rMap = playerRolesMap.get(nome);
+          rMap.set(roleKey, (rMap.get(roleKey) || 0) + 1);
+        });
+      });
+
+      // 3. Ranking Completo de Papel Ofensivo
+      w.section("3. PAPEL OFENSIVO INDIVIDUAL (SO, IPC, TAG, ZONAS & PRANCHETA)");
       if (sAll.playersList.length === 0) {
         w.line("Nenhum jogador com gol ou assistencia registrado ainda.");
       } else {
@@ -8087,7 +8133,12 @@
           const alert = p.so > 45 ? " [ALERTA SO>45%]" : "";
           w.line(`${idx + 1}. ${p.nome} [${p.cond} | ${perfil}]${alert}`, 0, true);
           w.mono(`   Numeros: ${p.g}G + ${p.a}A (${p.part} part) | SO: ${p.so.toFixed(1)}% | IPC: ${p.ipc >= 0 ? "+" : ""}${p.ipc.toFixed(2)} | TAG: ${p.tag.toFixed(0)}% (${p.solo} solo) | T:${p.t}x / R:${p.r}x`);
+          const rolesEntry = playerRolesMap.get(p.nome);
+          const rolesStr = rolesEntry
+            ? Array.from(rolesEntry.entries()).sort((a, b) => b[1] - a[1]).map(([rk, cnt]) => `${rk} ${cnt}x`).join(" | ")
+            : "-";
           w.mono(`   Zonas  : Gol [${topZG}] | Assist [${topZA}]`);
+          w.mono(`   Funcao : ${rolesStr}`);
         });
       }
 
