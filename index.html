@@ -3686,21 +3686,34 @@
       return parseInt(digits, 10);
     }
 
-    async function recognizeNumberCell(worker, dataUrl, isScore = false) {
+    function parsePosseOcr(rawText) {
+      if (!rawText) return null;
+      const clean = String(rawText).split("%")[0].replace(/\D/g, "");
+      if (!clean) return null;
+      let val = parseInt(clean, 10);
+      while (val > 100) {
+        val = Math.floor(val / 10);
+      }
+      return val >= 0 && val <= 100 ? val : null;
+    }
+
+    async function recognizeNumberCell(worker, dataUrl, isScore = false, isPosse = false) {
+      const parser = isPosse ? parsePosseOcr : parseScoutNumber;
+
       await worker.setParameters({ tessedit_pageseg_mode: "7" });
       let res = await worker.recognize(dataUrl);
-      let val = parseScoutNumber(res?.data?.text);
+      let val = parser(res?.data?.text);
 
       if (val === null) {
         await worker.setParameters({ tessedit_pageseg_mode: "8" });
         res = await worker.recognize(dataUrl);
-        val = parseScoutNumber(res?.data?.text);
+        val = parser(res?.data?.text);
       }
 
       if (val === null) {
         await worker.setParameters({ tessedit_pageseg_mode: "10" });
         res = await worker.recognize(dataUrl);
-        val = parseScoutNumber(res?.data?.text);
+        val = parser(res?.data?.text);
       }
 
       // Resgate específico do placar: se o Tesseract leu "O/D" em vez de "0"
@@ -3777,8 +3790,26 @@
             h: fatiaAlturaDir
           };
 
-          statsEsq[key] = await recognizeNumberCell(worker, cropRoiToDataUrl(img, roiEsq, statOpts));
-          statsDir[key] = await recognizeNumberCell(worker, cropRoiToDataUrl(img, roiDir, statOpts));
+          const isPosse = key === "posseBola";
+          statsEsq[key] = await recognizeNumberCell(worker, cropRoiToDataUrl(img, roiEsq, statOpts), false, isPosse);
+          statsDir[key] = await recognizeNumberCell(worker, cropRoiToDataUrl(img, roiDir, statOpts), false, isPosse);
+        }
+
+        // Trava matemática: posse esquerda + posse direita sempre fecham em 100%
+        if (statsEsq.posseBola !== null && statsDir.posseBola === null) {
+          statsDir.posseBola = 100 - statsEsq.posseBola;
+        } else if (statsDir.posseBola !== null && statsEsq.posseBola === null) {
+          statsEsq.posseBola = 100 - statsDir.posseBola;
+        } else if (
+          statsEsq.posseBola !== null &&
+          statsDir.posseBola !== null &&
+          statsEsq.posseBola + statsDir.posseBola !== 100
+        ) {
+          if (statsEsq.posseBola >= 15 && statsEsq.posseBola <= 85 && (statsDir.posseBola < 15 || statsDir.posseBola > 85)) {
+            statsDir.posseBola = 100 - statsEsq.posseBola;
+          } else if (statsDir.posseBola >= 15 && statsDir.posseBola <= 85 && (statsEsq.posseBola < 15 || statsEsq.posseBola > 85)) {
+            statsEsq.posseBola = 100 - statsDir.posseBola;
+          }
         }
 
         if (slot === "primeiroTempo" && momentoDetectado === "Fim de jogo") {
