@@ -1576,6 +1576,42 @@
       margin-top: -2px;
     }
 
+    .prancheta-presets-bar {
+      background-color: var(--bg-card);
+      border: 1.5px solid var(--border-color);
+      border-radius: 10px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .prancheta-presets-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .prancheta-preset-btn {
+      background-color: var(--accent);
+      color: #000000;
+      border: 1px solid var(--accent);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 0.7rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .prancheta-preset-btn.is-del {
+      background-color: var(--bg-input);
+      color: var(--danger);
+      border-color: rgba(255, 92, 119, 0.5);
+      padding: 6px 9px;
+    }
+
     .nav-btn.active {
       color: var(--accent);
       background-color: var(--accent-soft);
@@ -2121,6 +2157,7 @@
                 placeholder="Digite seu time..."
                 autocomplete="off"
               />
+              <select id="select-esquema-inicio" class="team-select" aria-label="Esquema da prancheta" title="Esquema salvo da Prancheta"></select>
             </div>
           </div>
 
@@ -2220,8 +2257,18 @@
       </header>
 
       <div class="prancheta-top-bar">
-        <button type="button" id="prancheta-form-btn" class="prancheta-form-btn">
-          <span id="prancheta-form-label">Formação: 4-3-3</span>
+        <div class="prancheta-presets-bar">
+          <div class="prancheta-presets-row">
+            <select id="prancheta-preset-select" class="prancheta-input" aria-label="Carregar esquema salvo"></select>
+            <button type="button" id="prancheta-preset-del" class="prancheta-preset-btn is-del" title="Excluir esquema selecionado">×</button>
+          </div>
+          <div class="prancheta-presets-row">
+            <input type="text" id="prancheta-preset-name" class="prancheta-input" placeholder="Nome do esquema (ex: 4-2-1-3 Base)" autocomplete="off" />
+            <button type="button" id="prancheta-preset-save" class="prancheta-preset-btn">Salvar</button>
+          </div>
+        </div>
+
+        <button type="button" id="prancheta-form-btn" class="prancheta-form-btn">          <span id="prancheta-form-label">Formação: 4-3-3</span>
           <span id="prancheta-form-arrow">▾</span>
         </button>
         <div id="prancheta-form-box" class="prancheta-form-box" role="group" aria-label="Escolher formação tática"></div>
@@ -3886,6 +3933,7 @@
           dataLocal: now.toLocaleString("pt-BR"),
           meuTime: {
             nome: meuTimeNome,
+            prancheta: getPranchetaSnapshot(),
             ...(extractionState.meuTime ? { taticaInicial: extractionState.meuTime } : {})
           }
         };
@@ -7206,10 +7254,10 @@
         const data = docSnap.data();
         const meuNome = data.meuTime?.nome || "Cruzeiro";
         const advNome = data.adversario?.nome || "Adversário";
-        const meuTat = data.meuTime?.taticaInicial;
+       const meuTat = data.meuTime?.taticaInicial;
         const advTat = data.adversario?.taticaInicial;
-        const resumoMeu = meuTat ? `${meuTat.formacao} (${meuTat.estilo})` : "—";
-        const resumoAdv = advTat ? `${advTat.formacao} (${advTat.estilo})` : "—";
+        const esqTag = data.meuTime?.prancheta?.esquemaNome ? ` • [${data.meuTime.prancheta.esquemaNome}]` : "";
+        const resumoMeu = (meuTat ? `${meuTat.formacao} (${meuTat.estilo})` : "—") + esqTag;        const resumoAdv = advTat ? `${advTat.formacao} (${advTat.estilo})` : "—";
         const scoutFim = data.scout?.fimPartida;
         const scoutHT = data.scout?.primeiroTempo;
         const placarStr = scoutFim
@@ -7769,7 +7817,14 @@
         const advTat = `${m.adversario?.taticaInicial?.formacao || "?"} ${m.adversario?.taticaInicial?.estilo || ""}`.trim();
 
         w.line(`R${String(m.rodada || "?").padStart(2, "0")} ${resTag} vs ${m.adversario?.nome || "Adversario"} | ${gm}x${ga}${htStr} | Nosso: ${meuTat} | Rival: ${advTat}`, 0, true);
-
+        if (m.meuTime?.prancheta?.escalacao) {
+          const pr = m.meuTime.prancheta;
+          const estilosAtivos = pr.escalacao
+            .filter((j) => j.pos !== "GO")
+            .map((j) => `${j.pos}:${j.estilo}${j.ativo === false ? "(Desat.)" : ""}`)
+            .join(" | ");
+          w.mono(`  Prancheta [${pr.esquemaNome || pr.formacao}]: ${estilosAtivos}`);
+        }
         if (fim?.meuTime?.stats && fim?.adversario?.stats) {
           const ms = fim.meuTime.stats, as = fim.adversario.stats;
           const iv = Number(ms.chutes) > 0 ? (Number(ms.passesCertos) / Number(ms.chutes)).toFixed(1) : "-";
@@ -8212,6 +8267,168 @@
       }
       return false;
     }
+    const STORAGE_KEY_PRANCHETA_PRESETS = "efootball_prancheta_presets_v1";
+    const STORAGE_KEY_PRANCHETA_ACTIVE_PRESET = "efootball_prancheta_active_preset_v1";
+
+    const selectEsquemaInicio = document.getElementById("select-esquema-inicio");
+    const pranchetaPresetSelect = document.getElementById("prancheta-preset-select");
+    const pranchetaPresetName = document.getElementById("prancheta-preset-name");
+    const pranchetaPresetSave = document.getElementById("prancheta-preset-save");
+    const pranchetaPresetDel = document.getElementById("prancheta-preset-del");
+
+    let pranchetaPresets = [];
+    let activePranchetaPresetId = "";
+
+    function loadPranchetaPresets() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_PRANCHETA_PRESETS);
+        pranchetaPresets = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(pranchetaPresets)) pranchetaPresets = [];
+        activePranchetaPresetId = localStorage.getItem(STORAGE_KEY_PRANCHETA_ACTIVE_PRESET) || "";
+        if (!pranchetaPresets.some((p) => p.id === activePranchetaPresetId)) {
+          activePranchetaPresetId = "";
+        }
+      } catch (e) {
+        pranchetaPresets = [];
+        activePranchetaPresetId = "";
+      }
+    }
+
+    function savePranchetaPresets() {
+      try {
+        localStorage.setItem(STORAGE_KEY_PRANCHETA_PRESETS, JSON.stringify(pranchetaPresets));
+        localStorage.setItem(STORAGE_KEY_PRANCHETA_ACTIVE_PRESET, activePranchetaPresetId);
+      } catch (e) {
+        console.warn("Erro ao salvar esquemas:", e);
+      }
+    }
+
+    function renderPranchetaPresetsUI() {
+      const targets = [pranchetaPresetSelect, selectEsquemaInicio].filter(Boolean);
+      targets.forEach((sel) => {
+        sel.innerHTML = "";
+        const optLive = document.createElement("option");
+        optLive.value = "";
+        optLive.textContent = `Prancheta atual (${activePranchetaFormation})`;
+        sel.appendChild(optLive);
+
+        pranchetaPresets.forEach((preset) => {
+          const opt = document.createElement("option");
+          opt.value = preset.id;
+          opt.textContent = `${preset.name} (${preset.formation})`;
+          sel.appendChild(opt);
+        });
+
+        sel.value = activePranchetaPresetId;
+      });
+    }
+
+    function applyPranchetaPreset(presetId, silent = false) {
+      activePranchetaPresetId = presetId || "";
+      savePranchetaPresets();
+
+      const preset = pranchetaPresets.find((p) => p.id === activePranchetaPresetId);
+      if (preset && PRANCHETA_FORMATIONS[preset.formation] && Array.isArray(preset.lineup)) {
+        activePranchetaFormation = preset.formation;
+        pranchetaLineupState = JSON.parse(JSON.stringify(preset.lineup));
+
+        pranchetaFormLabel.textContent = `Formação: ${activePranchetaFormation}`;
+        pranchetaSubtitle.textContent = `Formação ativa: ${activePranchetaFormation}`;
+        pranchetaFormBox.querySelectorAll(".prancheta-form-opt").forEach((b) => {
+          b.classList.toggle("active", b.dataset.formation === activePranchetaFormation);
+        });
+
+        if (pranchetaPresetName) pranchetaPresetName.value = preset.name;
+        renderPranchetaLineupEditor();
+        renderPranchetaPitchTokens();
+        if (!silent) showToast(`Esquema "${preset.name}" carregado.`);
+      } else if (pranchetaPresetName) {
+        pranchetaPresetName.value = "";
+      }
+
+      renderPranchetaPresetsUI();
+    }
+
+    function getPranchetaSnapshot() {
+      const activePreset = pranchetaPresets.find((p) => p.id === activePranchetaPresetId);
+      return {
+        esquemaId: activePreset ? activePreset.id : null,
+        esquemaNome: activePreset ? activePreset.name : `Prancheta (${activePranchetaFormation})`,
+        formacao: activePranchetaFormation,
+        escalacao: pranchetaLineupState.map((p) => ({
+          pos: p.pos,
+          estilo: p.estilo,
+          ativo: isStyleActiveForPos(p.pos, p.estilo),
+          nome: p.nome || ""
+        }))
+      };
+    }
+
+    function initPranchetaPresets() {
+      loadPranchetaPresets();
+      renderPranchetaPresetsUI();
+
+      const activePreset = pranchetaPresets.find((p) => p.id === activePranchetaPresetId);
+      if (activePreset && pranchetaPresetName) {
+        pranchetaPresetName.value = activePreset.name;
+      }
+
+      pranchetaPresetSelect?.addEventListener("change", () => {
+        applyPranchetaPreset(pranchetaPresetSelect.value);
+      });
+
+      selectEsquemaInicio?.addEventListener("change", () => {
+        applyPranchetaPreset(selectEsquemaInicio.value);
+      });
+
+      pranchetaPresetSave?.addEventListener("click", () => {
+        const name = (pranchetaPresetName?.value || "").trim();
+        if (!name) {
+          showToast("Digite um nome para o esquema.");
+          pranchetaPresetName?.focus();
+          return;
+        }
+
+        const existing = pranchetaPresets.find((p) => p.name.toLowerCase() === name.toLowerCase());
+        const clonedLineup = JSON.parse(JSON.stringify(pranchetaLineupState));
+
+        if (existing) {
+          existing.name = name;
+          existing.formation = activePranchetaFormation;
+          existing.lineup = clonedLineup;
+          activePranchetaPresetId = existing.id;
+          showToast(`Esquema "${name}" atualizado!`);
+        } else {
+          const novo = {
+            id: `esq_${Date.now()}`,
+            name,
+            formation: activePranchetaFormation,
+            lineup: clonedLineup
+          };
+          pranchetaPresets.push(novo);
+          activePranchetaPresetId = novo.id;
+          showToast(`Esquema "${name}" salvo!`);
+        }
+
+        savePranchetaPresets();
+        renderPranchetaPresetsUI();
+      });
+
+      pranchetaPresetDel?.addEventListener("click", () => {
+        if (!activePranchetaPresetId) {
+          showToast("Selecione um esquema salvo para excluir.");
+          return;
+        }
+        const alvo = pranchetaPresets.find((p) => p.id === activePranchetaPresetId);
+        pranchetaPresets = pranchetaPresets.filter((p) => p.id !== activePranchetaPresetId);
+        activePranchetaPresetId = "";
+        if (pranchetaPresetName) pranchetaPresetName.value = "";
+        savePranchetaPresets();
+        renderPranchetaPresetsUI();
+        showToast(`Esquema "${alvo?.name || ""}" excluído.`);
+      });
+    }
+
     function isStyleActiveForPos(pos, estilo) {
       if (!estilo || estilo === "Básico") return true;
       const allowed = OFFENSIVE_STYLE_RULES[estilo];
@@ -8620,6 +8837,7 @@
     }
 
     initPrancheta();
+    initPranchetaPresets();
     // Inicializa dropdowns, G/A e Firebase
     populateTeamSelects();
     initDashboardFiltersUI();
