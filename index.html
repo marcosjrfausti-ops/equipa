@@ -8007,13 +8007,28 @@
     }
 
     function getSeasonMatchesAsc() {
+      const { matchSnap } = buildFilteredSnapshots(lastMatchesSnapshot);
       const list = [];
-      if (lastMatchesSnapshot) {
-        lastMatchesSnapshot.forEach((docSnap) => {
-          list.push({ id: docSnap.id, ...docSnap.data() });
-        });
-      }
+      matchSnap.forEach((docSnap) => {
+        const d = docSnap.data();
+        if (dashFilters.player !== "ALL" && !matchHasPlayerEvent(d, dashFilters.player)) return;
+        list.push({ id: docSnap.id, ...d });
+      });
       return list.sort((a, b) => Number(a.rodada || 0) - Number(b.rodada || 0));
+    }
+
+    function getActiveFilterSummary(matches) {
+      const parts = [];
+      const rFirst = matches[0]?.rodada || dashFilters.rMin;
+      const rLast = matches[matches.length - 1]?.rodada || dashFilters.rMax;
+      const isFullRange = dashFilters.rMin === 1 && dashFilters.rMax === 38;
+
+      parts.push(isFullRange ? `Temporada completa (R${rFirst}-R${rLast})` : `Rodadas R${dashFilters.rMin}-R${dashFilters.rMax}`);
+      if (dashFilters.result !== "ALL") parts.push(`Resultado: ${dashFilters.result}`);
+      if (dashFilters.style !== "ALL") parts.push(`Estilo: ${dashFilters.style}`);
+      if (dashFilters.advForm !== "ALL") parts.push(`Rival: ${dashFilters.advForm}`);
+      if (dashFilters.player !== "ALL") parts.push(`Jogador: ${dashFilters.player}`);
+      return parts.join(" | ");
     }
 
     function calcTeamBundle(matches) {
@@ -8420,7 +8435,7 @@
 
       w.header(
         `DOSSIE DE CICLO (COMPLETO) - ${tempId}`,
-        `Auto-selecao: Temporada completa (R${rFirst}-R${rLast}, ${sAll.jTotal} jogos / ${sAll.jFim} completos / ${sAll.jDelta} com 1T+FT) + Destaque Ultimas 5 (R${l5First}-R${rLast}).`
+        `Filtro: ${getActiveFilterSummary(all)} (${sAll.jTotal} jogos / ${sAll.jFim} completos / ${sAll.jDelta} com 1T+FT) + Destaque L5 (R${l5First}-R${rLast}).`
       );
 
       // 1. Comparativo Ultimas 5 vs Temporada + Flags
@@ -8547,7 +8562,7 @@
 
       w.header(
         `BRIEFING DE MATCHUPS (PRE-JOGO & DIAGNOSTICO) - ${tempId}`,
-        `Auto-selecao: Todos os ${sAll.jFim} jogos completos da temporada | Quebra automatica: Formacao/Estilo Rival + Vitorias (${sVit.jFim}) vs. Tropecos (${sTrp.jFim}).`
+        `Filtro: ${getActiveFilterSummary(all)} | ${sAll.jFim} jogos completos | Vitorias (${sVit.jFim}) vs. Tropecos (${sTrp.jFim}).`
       );
 
       // 1. Vitórias vs Tropeços
@@ -8601,7 +8616,10 @@
       // 5. Desempenho por Esquema da Prancheta + Log Granular
       writePranchetaSummary(w, all, "5. DESEMPENHO POR ESQUEMA DA PRANCHETA");
       writeGranularLog(w, all, "6. LOG GRANULAR PARA CRUZAMENTO DE MATCHUPS");
-      w.save(`${tempId}_Briefing_Matchups.pdf`);
+      const rTag = (dashFilters.rMin > 1 || dashFilters.rMax < 38)
+        ? `_R${String(all[0].rodada || dashFilters.rMin).padStart(2, "0")}-R${String(all[all.length - 1].rodada || dashFilters.rMax).padStart(2, "0")}`
+        : "";
+      w.save(`${tempId}_Briefing_Matchups${rTag}.pdf`);
       showToast("Briefing de Matchups (PDF) gerado!");
     }
 
@@ -8615,7 +8633,7 @@
 
       w.header(
         `RAIO-X DE ELENCO (ATLETAS, BANCO & CLUTCH) - ${tempId}`,
-        `Auto-selecao: Temporada completa (${sAll.jTotal} jogos | ${sAll.totalGolsEq} gols pro registrados em G/A | ${sAll.playersList.length} atletas com participacao).`
+        `Filtro: ${getActiveFilterSummary(all)} (${sAll.jTotal} jogos | ${sAll.totalGolsEq} gols pro em G/A | ${sAll.playersList.length} atletas).`
       );
 
       // 1. Indicadores de Banco & Sinergia
@@ -8632,7 +8650,6 @@
         w.mono(`  ${b.label.padEnd(8)} | Total Pro: ${b.pro} (Titulares: ${b.proT} | Reservas: ${b.proR}) | Sofridos: ${b.sof}`);
       });
 
-      // 3. Ranking Completo de Papel Ofensivo
       // Mapeia posições e estilos usados por cada atleta na Prancheta
       const playerRolesMap = new Map();
       all.forEach((m) => {
@@ -8676,7 +8693,10 @@
         p.events.forEach((ev) => w.mono(`  - ${ev}`));
       });
 
-      w.save(`${tempId}_RaioX_Elenco.pdf`);
+      const rTag = (dashFilters.rMin > 1 || dashFilters.rMax < 38)
+        ? `_R${String(all[0].rodada || dashFilters.rMin).padStart(2, "0")}-R${String(all[all.length - 1].rodada || dashFilters.rMax).padStart(2, "0")}`
+        : "";
+      w.save(`${tempId}_RaioX_Elenco${rTag}.pdf`);
       showToast("Raio-X de Elenco (PDF) gerado!");
     }
 
