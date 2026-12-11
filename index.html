@@ -6538,9 +6538,16 @@
       const plotW = svgW - padL - padR;
       const plotH = svgH - padT - padB;
 
-      // X: IPC de -1 a +1 | Y: TAG de 0% a 100%
-      const xScale = (ipc) => padL + ((ipc + 1) / 2) * plotW;
-      const yScale = (tag) => padT + plotH - (Math.min(100, Math.max(0, tag)) / 100) * plotH;
+     // X: IPC de -1 a +1 | Y: TAG de 0% a 100% (com respiro interno para as bolhas das bordas)
+      const innerPadX = 16;
+      const innerPadY = 16;
+      const xMin = padL + innerPadX;
+      const xMax = padL + plotW - innerPadX;
+      const y100 = padT + innerPadY;
+      const y0 = padT + plotH - innerPadY;
+
+      const xScale = (ipc) => xMin + ((Math.min(1, Math.max(-1, ipc)) + 1) / 2) * (xMax - xMin);
+      const yScale = (tag) => y0 - (Math.min(100, Math.max(0, tag)) / 100) * (y0 - y100);
 
       const xZero = xScale(0);
       const yMid = yScale(50);
@@ -6555,22 +6562,27 @@
         <line x1="${padL}" y1="${yMid.toFixed(1)}" x2="${padL + plotW}" y2="${yMid.toFixed(1)}" stroke="rgba(255,255,255,0.25)" stroke-dasharray="4 3" stroke-width="1" />
 
         <!-- Rótulos dos quadrantes (centralizados como marca d'água) -->
-        <text x="${(padL + plotW * 0.25).toFixed(1)}" y="${(padT + plotH * 0.25).toFixed(1)}" text-anchor="middle" fill="#00e5c3" font-size="7" font-weight="700" opacity="0.35">FINALIZADOR AUTÔNOMO</text>
-        <text x="${(padL + plotW * 0.75).toFixed(1)}" y="${(padT + plotH * 0.25).toFixed(1)}" text-anchor="middle" fill="#b4fff2" font-size="7" font-weight="700" opacity="0.32">CRIADOR DECISIVO</text>
-        <text x="${(padL + plotW * 0.25).toFixed(1)}" y="${(padT + plotH * 0.75).toFixed(1)}" text-anchor="middle" fill="#ffbe55" font-size="7" font-weight="700" opacity="0.35">FINALIZADOR DE REDE</text>
-        <text x="${(padL + plotW * 0.75).toFixed(1)}" y="${(padT + plotH * 0.75).toFixed(1)}" text-anchor="middle" fill="#a78bfa" font-size="7" font-weight="700" opacity="0.35">GARÇOM / CRIADOR PURO</text>
-        <!-- Marcações dos eixos -->
-        <text x="${padL - 4}" y="${padT + 4}" text-anchor="end" fill="#00a896" font-size="7.5">100%</text>
-        <text x="${padL - 4}" y="${(yMid + 3).toFixed(1)}" text-anchor="end" fill="#ffffff" font-size="7.2" opacity="0.75">50%</text>
-        <text x="${padL - 4}" y="${padT + plotH}" text-anchor="end" fill="#00a896" font-size="7.5">0%</text>
+        <text x="${((padL + xZero) / 2).toFixed(1)}" y="${((padT + yMid) / 2).toFixed(1)}" text-anchor="middle" fill="#00e5c3" font-size="7" font-weight="700" opacity="0.35">FINALIZADOR AUTÔNOMO</text>
+        <text x="${((xZero + padL + plotW) / 2).toFixed(1)}" y="${((padT + yMid) / 2).toFixed(1)}" text-anchor="middle" fill="#b4fff2" font-size="7" font-weight="700" opacity="0.32">CRIADOR DECISIVO</text>
+        <text x="${((padL + xZero) / 2).toFixed(1)}" y="${((yMid + padT + plotH) / 2).toFixed(1)}" text-anchor="middle" fill="#ffbe55" font-size="7" font-weight="700" opacity="0.35">FINALIZADOR DE REDE</text>
+        <text x="${((xZero + padL + plotW) / 2).toFixed(1)}" y="${((yMid + padT + plotH) / 2).toFixed(1)}" text-anchor="middle" fill="#a78bfa" font-size="7" font-weight="700" opacity="0.35">GARÇOM / CRIADOR PURO</text>
 
-        <text x="${padL}" y="${svgH - 12}" fill="#00a896" font-size="7.5">-1 (Gol)</text>
+        <!-- Marcações dos eixos -->
+        <text x="${padL - 4}" y="${(y100 + 3).toFixed(1)}" text-anchor="end" fill="#00a896" font-size="7.5">100%</text>
+        <text x="${padL - 4}" y="${(yMid + 3).toFixed(1)}" text-anchor="end" fill="#ffffff" font-size="7.2" opacity="0.75">50%</text>
+        <text x="${padL - 4}" y="${(y0 + 3).toFixed(1)}" text-anchor="end" fill="#00a896" font-size="7.5">0%</text>
+
+        <text x="${(xMin - 8).toFixed(1)}" y="${svgH - 12}" fill="#00a896" font-size="7.5">-1 (Gol)</text>
         <text x="${xZero.toFixed(1)}" y="${svgH - 12}" text-anchor="middle" fill="#ffffff" font-size="7.5" opacity="0.75">0</text>
-        <text x="${padL + plotW}" y="${svgH - 12}" text-anchor="end" fill="#00a896" font-size="7.5">+1 (Assist)</text>
+        <text x="${(xMax + 8).toFixed(1)}" y="${svgH - 12}" text-anchor="end" fill="#00a896" font-size="7.5">+1 (Assist)</text>
         <text x="${padL + plotW / 2}" y="${svgH - 2}" text-anchor="middle" fill="#00a896" font-size="7.5" font-weight="700">Índice de Perfil Criativo (IPC) →</text>
       `;
 
-      // Bolhas por jogador (tamanho proporcional às participações / SO)
+      // Bolhas por jogador (desenha círculos primeiro e nomes por cima depois)
+      let circlesSvg = "";
+      let labelsSvg = "";
+      const placedLabels = [];
+
       players.forEach((p) => {
         const cx = xScale(p.ipc);
         const cy = yScale(p.tag);
@@ -6583,14 +6595,34 @@
         const fillColor = p.isReserva ? "rgba(255, 229, 153, 0.16)" : strokeColor;
         const strokeW = p.isReserva ? "2.2" : "1.2";
 
-        svg += `
-          <circle class="matrix-dot ${isSel ? "selected" : ""}" data-role-player="${p.nome}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r.toFixed(1)}" fill="${fillColor}" fill-opacity="${p.isReserva ? "1" : op}" stroke="${strokeColor}" stroke-width="${strokeW}" />
-          <text x="${cx.toFixed(1)}" y="${(cy - r - 3).toFixed(1)}" text-anchor="middle" fill="#ffffff" font-size="7" font-weight="700" opacity="${op}" pointer-events="none">${getShortPlayerName(p.nome)}</text>
-        `;
+        circlesSvg += `<circle class="matrix-dot ${isSel ? "selected" : ""}" data-role-player="${p.nome}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r.toFixed(1)}" fill="${fillColor}" fill-opacity="${p.isReserva ? "1" : op}" stroke="${strokeColor}" stroke-width="${strokeW}" />`;
+
+        // Alinhamento inteligente nas bordas laterais
+        let anchor = "middle";
+        let labelX = cx;
+        if (p.ipc <= -0.75) {
+          anchor = "start";
+          labelX = Math.max(padL + 3, cx - r);
+        } else if (p.ipc >= 0.75) {
+          anchor = "end";
+          labelX = Math.min(padL + plotW - 3, cx + r);
+        }
+
+        // Desvio vertical suave caso dois nomes fiquem muito próximos
+        let labelY = cy - r - 4;
+        while (placedLabels.some((lbl) => Math.abs(labelX - lbl.x) < 42 && Math.abs(labelY - lbl.y) < 10)) {
+          labelY -= 10;
+        }
+        if (labelY < padT + 7) {
+          labelY = cy + r + 9;
+        }
+        placedLabels.push({ x: labelX, y: labelY });
+
+        labelsSvg += `<text x="${labelX.toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="${anchor}" fill="#ffffff" stroke="#030807" stroke-width="2.5" stroke-linejoin="round" paint-order="stroke" font-size="7" font-weight="700" opacity="${op}" pointer-events="none">${getShortPlayerName(p.nome)}</text>`;
       });
 
+      svg += circlesSvg + labelsSvg;
       dashRoleCanvas.innerHTML = `<svg class="matrix-svg" viewBox="0 0 ${svgW} ${svgH}">${svg}</svg>`;
-
       dashRoleCanvas.querySelectorAll("[data-role-player]").forEach((dot) => {
         dot.addEventListener("click", () => {
           const nome = dot.dataset.rolePlayer;
