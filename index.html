@@ -2857,6 +2857,7 @@
       "Ferdi Kadıoğlu",
       "Ferran Torres",
       "Ibrahima Konate",
+      "Joan García",
       "João Cancelo",
       "Jude Bellingham",
       "Jurriën Timber",
@@ -6369,7 +6370,10 @@
       const parts = (fullName || "").trim().split(/\s+/);
       if (parts.length <= 1) return parts[0] || "?";
       const last = parts[parts.length - 1];
-      return last.length <= 3 && parts.length >= 2 ? parts[0] : last;
+      if (last.toLowerCase().replace(".", "") === "jr" && parts.length === 2) {
+        return `${parts[0]} Jr`;
+      }
+      return `${parts[0][0]}. ${last}`;
     }
 
     function renderOffensiveRoleMap(snapshot) {
