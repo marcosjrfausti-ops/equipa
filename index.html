@@ -6554,12 +6554,11 @@
         <line x1="${xZero.toFixed(1)}" y1="${padT}" x2="${xZero.toFixed(1)}" y2="${padT + plotH}" stroke="rgba(255,255,255,0.25)" stroke-dasharray="4 3" stroke-width="1" />
         <line x1="${padL}" y1="${yMid.toFixed(1)}" x2="${padL + plotW}" y2="${yMid.toFixed(1)}" stroke="rgba(255,255,255,0.25)" stroke-dasharray="4 3" stroke-width="1" />
 
-        <!-- Rótulos dos quadrantes -->
-        <text x="${padL + 4}" y="${padT + 10}" fill="#00e5c3" font-size="7" font-weight="700" opacity="0.8">FINALIZADOR AUTÔNOMO</text>
-        <text x="${padL + plotW - 4}" y="${padT + 10}" text-anchor="end" fill="#b4fff2" font-size="7" font-weight="700" opacity="0.7">CRIADOR DECISIVO</text>
-        <text x="${padL + 4}" y="${padT + plotH - 5}" fill="#ffbe55" font-size="7" font-weight="700" opacity="0.75">FINALIZADOR DE REDE</text>
-        <text x="${padL + plotW - 4}" y="${padT + plotH - 5}" text-anchor="end" fill="#a78bfa" font-size="7" font-weight="700" opacity="0.8">GARÇOM / CRIADOR PURO</text>
-
+        <!-- Rótulos dos quadrantes (centralizados como marca d'água) -->
+        <text x="${(padL + plotW * 0.25).toFixed(1)}" y="${(padT + plotH * 0.25).toFixed(1)}" text-anchor="middle" fill="#00e5c3" font-size="7" font-weight="700" opacity="0.35">FINALIZADOR AUTÔNOMO</text>
+        <text x="${(padL + plotW * 0.75).toFixed(1)}" y="${(padT + plotH * 0.25).toFixed(1)}" text-anchor="middle" fill="#b4fff2" font-size="7" font-weight="700" opacity="0.32">CRIADOR DECISIVO</text>
+        <text x="${(padL + plotW * 0.25).toFixed(1)}" y="${(padT + plotH * 0.75).toFixed(1)}" text-anchor="middle" fill="#ffbe55" font-size="7" font-weight="700" opacity="0.35">FINALIZADOR DE REDE</text>
+        <text x="${(padL + plotW * 0.75).toFixed(1)}" y="${(padT + plotH * 0.75).toFixed(1)}" text-anchor="middle" fill="#a78bfa" font-size="7" font-weight="700" opacity="0.35">GARÇOM / CRIADOR PURO</text>
         <!-- Marcações dos eixos -->
         <text x="${padL - 4}" y="${padT + 4}" text-anchor="end" fill="#00a896" font-size="7.5">100%</text>
         <text x="${padL - 4}" y="${(yMid + 3).toFixed(1)}" text-anchor="end" fill="#ffffff" font-size="7.2" opacity="0.75">50%</text>
