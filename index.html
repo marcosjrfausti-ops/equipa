@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BFR">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
@@ -3550,7 +3550,7 @@
           row1.appendChild(inpMarc);
           secGoals.appendChild(row1);
 
-          if (g.temAssistencia) {
+         if (g.temAssistencia) {
             const inpAssist = document.createElement("input");
             inpAssist.type = "text";
             inpAssist.setAttribute("list", "elenco-datalist");
@@ -3565,25 +3565,6 @@
           }
         });
 
-        const htMeu = extractionState.primeiroTempo?.meuTime?.gols;
-const ftMeu = extractionState.fimPartida?.meuTime?.gols;
-const golsPro1T = filledGoals.filter((g) => !g.isAdversario && g.tempo === "1T").length;
-const golsProTot = filledGoals.filter((g) => !g.isAdversario).length;
-
-if (typeof htMeu === "number" && golsPro1T !== htMeu) {
-  const warn = document.createElement("div");
-  warn.style.cssText = "color:var(--danger);font-size:0.72rem;font-weight:700;padding:4px 0;";
-  warn.textContent = `⚠ Conferir 1T: scout marca ${htMeu} gol(s), mas há ${golsPro1T} gol(s) em G/A marcados como 1T.`;
-  secGoals.prepend(warn);
-  totalMissing++; // abre o painel de conferência automaticamente
-}
-if (typeof ftMeu === "number" && golsProTot !== ftMeu) {
-  const warn = document.createElement("div");
-  warn.style.cssText = "color:var(--danger);font-size:0.72rem;font-weight:700;padding:4px 0;";
-  warn.textContent = `⚠ Conferir Total: scout final marca ${ftMeu} gol(s), mas há ${golsProTot} gol(s) pró em G/A.`;
-  secGoals.prepend(warn);
-  totalMissing++;
-}
         const htMeu = extractionState.primeiroTempo?.meuTime?.gols;
         const ftMeu = extractionState.fimPartida?.meuTime?.gols;
         const golsPro1T = filledGoals.filter((g) => !g.isAdversario && g.tempo === "1T").length;
@@ -3603,6 +3584,7 @@ if (typeof ftMeu === "number" && golsProTot !== ftMeu) {
           secGoals.prepend(warn);
           totalMissing++;
         }
+
         previewContent.appendChild(secGoals);
       }
 
