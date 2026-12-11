@@ -8296,6 +8296,33 @@
           svg += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#ff9800" stroke-width="2.2" stroke-dasharray="5 4" stroke-linecap="round" opacity="0.92" marker-end="url(#arrow-orange)" />`;
           svg += `<line x1="${x1d.toFixed(1)}" y1="${y1d.toFixed(1)}" x2="${x2d.toFixed(1)}" y2="${y2d.toFixed(1)}" stroke="#ff9800" stroke-width="2.2" stroke-dasharray="5 4" stroke-linecap="round" opacity="0.92" marker-end="url(#arrow-orange)" />`;
         }
+
+        // 5. DEFENSOR CRIATIVO: zona retangular tracejada de construção recuada
+        if (p.estilo === "Defensor criativo" && p.pos === "ZAG") {
+          const rx = toX(p.x - 10);
+          const ry = toY(p.y - 5.5);
+          const rw = toX(20);
+          const rh = toY(11);
+
+          svg += `<rect x="${rx.toFixed(1)}" y="${ry.toFixed(1)}" width="${rw.toFixed(1)}" height="${rh.toFixed(1)}" rx="5" fill="rgba(56, 189, 248, 0.12)" stroke="#38bdf8" stroke-width="1.8" stroke-dasharray="4 3" opacity="0.9" />`;
+        }
+
+        // 6. LATERAL DEFENSIVO: zona em "L" (sobe pouco na linha e fecha por dentro)
+        if (p.estilo === "Lateral defensivo" && (p.pos === "LE" || p.pos === "LD")) {
+          const isLeft = p.pos === "LE" || p.x < 50;
+          const dir = isLeft ? 1 : -1; // direção para o centro do campo
+
+          const pts = [
+            [p.x - dir * 7,  p.y - 10], // topo externo (leve avanço na lateral)
+            [p.x + dir * 5,  p.y - 10], // topo interno do degrau
+            [p.x + dir * 5,  p.y - 4],  // descida do degrau
+            [p.x + dir * 17, p.y - 4],  // extensão para dentro (cobertura da zaga)
+            [p.x + dir * 17, p.y + 6],  // base interna
+            [p.x - dir * 7,  p.y + 6]   // base externa
+          ].map(([px, py]) => `${toX(px).toFixed(1)},${toY(py).toFixed(1)}`).join(" ");
+
+          svg += `<polygon points="${pts}" fill="rgba(148, 163, 184, 0.14)" stroke="#cbd5e1" stroke-width="1.8" stroke-dasharray="4 3" stroke-linejoin="round" opacity="0.9" />`;
+        }
       });
 
       pranchetaArrowsSvg.innerHTML = svg;
