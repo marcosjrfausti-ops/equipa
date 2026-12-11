@@ -4137,7 +4137,9 @@
             zonaAssistencia: g.temAssistencia ? g.zonaAssistencia : null,
             zonaGol: g.zonaGol,
             coordAssistencia: g.temAssistencia ? (g.coordAssistencia || null) : null,
-            coordGol: g.coordGol || null,            statusMarcador: !g.isAdversario ? (g.statusMarcador || null) : null,
+            coordGol: g.coordGol || null,
+            statusAssistente: !g.isAdversario && g.temAssistencia ? (g.statusAssistente || null) : null,
+            statusMarcador: !g.isAdversario ? (g.statusMarcador || null) : null,
             statusTexto: !g.isAdversario ? (formatGoalStatus(g) || null) : null
           }));
 
