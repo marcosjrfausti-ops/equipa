@@ -3796,9 +3796,10 @@
       }
 
       ctx.imageSmoothingEnabled = true;
+      const blurStr = options.blur ? `blur(${options.blur}px) ` : "";
       ctx.filter = invert
-        ? `grayscale(100%) invert(100%) contrast(${contrast}%)`
-        : `grayscale(100%) contrast(${contrast}%)`;
+        ? `${blurStr}grayscale(100%) invert(100%) contrast(${contrast}%)`
+        : `${blurStr}grayscale(100%) contrast(${contrast}%)`;
       ctx.drawImage(img, sx, sy, sw, sh, padding, padding, drawW, drawH);
 
       const dataUrl = canvas.toDataURL("image/png");
@@ -3871,14 +3872,15 @@
         val = parser(res?.data?.text);
       }
 
-      // Resgate específico do placar: se o Tesseract leu "O/D" em vez de "0"
-      if (val === null && isScore) {
+      // Resgate para fonte stencil/fina: "I/l/|" -> "1", "E/B" -> "3", "O/D" -> "0"
+      if (val === null) {
         await worker.setParameters({ tessedit_char_whitelist: "", tessedit_pageseg_mode: "10" });
         res = await worker.recognize(dataUrl);
         const mapped = (res?.data?.text || "")
-          .replace(/[OoQqDd]/g, "0")
-          .replace(/[Il|]/g, "1");
-        val = parseScoutNumber(mapped);
+          .replace(/[Il|!\]\[]/g, "1")
+          .replace(/[Ee]/g, "3")
+          .replace(isScore ? /[OoQqDd]/g : /$/g, "0");
+        val = parser(mapped);
         await worker.setParameters({ tessedit_char_whitelist: "0123456789%", tessedit_pageseg_mode: "7" });
       }
 
@@ -3926,8 +3928,7 @@
         const statsDir = {};
         const fatiaAlturaEsq = SCOUT_ROIS.numEsq.h / 13;
         const fatiaAlturaDir = SCOUT_ROIS.numDir.h / 13;
-        const statOpts = { scale: 3.2, insetX: 0, insetY: 0.06, padding: 8, invert: true, contrast: 200 };
-
+        const statOpts = { scale: 3.5, insetX: 0, insetY: 0.04, padding: 14, invert: true, contrast: 165, blur: 0.6 };
         for (let i = 0; i < 13; i++) {
           statusEl.textContent = `Lendo stats ${i + 1}/13`;
           const key = SCOUT_KEYS[i];
@@ -4378,6 +4379,14 @@
 
       const normInput = normalizeText(cleaned);
       const compactInput = normInput.replace(/\s+/g, "");
+
+      const OCR_ALIASES = {
+        kaloejoga: "Kaio Jorge",
+        kaloejorge: "Kaio Jorge",
+        kaiojoga: "Kaio Jorge",
+        kaiojorge: "Kaio Jorge"
+      };
+      if (OCR_ALIASES[compactInput]) return OCR_ALIASES[compactInput];
       const inputTokens = normInput.split(" ").filter((t) => t.length >= 3);
 
       let bestName = cleaned;
@@ -4944,12 +4953,17 @@
       });
     }
 
-    btnGaRemove.addEventListener("click", () => {
+    btnGaAdd.onclick = () => {
+      goalsState.push(createEmptyGoal());
+      renderGoalsGrid();
+    };
+
+    btnGaRemove.onclick = () => {
       if (goalsState.length <= 1) return;
       goalsState.pop();
       renderGoalsGrid();
       updatePreviewAndButton();
-    });
+    };
 
     /* -----------------------------------------------------------------------
        [8.11] DASHBOARD 1.1: MAPA DE CALOR VETORIAL (ZONAS 1–18)
