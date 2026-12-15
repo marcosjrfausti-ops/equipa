@@ -7041,7 +7041,9 @@
         }
         placedLabels.push({ x: labelX, y: labelY });
 
-        labelsSvg += `<text x="${labelX.toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="${anchor}" fill="#ffffff" stroke="#030807" stroke-width="2.5" stroke-linejoin="round" paint-order="stroke" font-size="7" font-weight="700" opacity="${op}" pointer-events="none">${getShortPlayerName(p.nome)}</text>`;
+        const shortName = getShortPlayerName(p.nome);
+        labelsSvg += `<text x="${labelX.toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="${anchor}" fill="none" stroke="#030807" stroke-width="2.2" stroke-linejoin="round" font-family="sans-serif" font-size="7" font-weight="700" opacity="${op}" pointer-events="none">${shortName}</text>`;
+        labelsSvg += `<text x="${labelX.toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="${anchor}" fill="#ffffff" font-family="sans-serif" font-size="7" font-weight="700" opacity="${op}" pointer-events="none">${shortName}</text>`;
       });
 
       svg += circlesSvg + labelsSvg;
